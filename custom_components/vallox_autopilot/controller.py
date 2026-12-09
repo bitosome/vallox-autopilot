@@ -15,7 +15,7 @@ from homeassistant.helpers.event import (
     async_track_time_interval,
 )
 from homeassistant.helpers import entity_registry as er
-from .const import DOMAIN, DEFAULTS, BINDINGS
+from .const import DOMAIN, DEFAULTS, BINDINGS, controlled_profile
 from .engine import demand, ramp, validate
 from .sauna import SaunaDetector
 from .curves import validate_points, validate_saved, effective_curves
@@ -405,7 +405,7 @@ class Controller:
                 if (
                     not fan
                     or fan.state != "on"
-                    or fan.attributes.get("preset_mode") not in ["Home", "Away"]
+                    or not controlled_profile(fan.attributes.get("preset_mode"))
                 ):
                     raise ServiceValidationError(
                         "The fan must be on in Home or Away mode"
@@ -566,7 +566,7 @@ class Controller:
                 fan is not None
                 and fan.state == "on"
                 and current is not None
-                and profile in ["Home", "Away"]
+                and controlled_profile(profile)
                 and not protection
             )
             if not ready:

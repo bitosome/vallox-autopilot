@@ -4,7 +4,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector, entity_registry as er
-from .const import DOMAIN, DEFAULTS, NUMBERS, BINDINGS
+from .const import DOMAIN, DEFAULTS, NUMBERS, BINDINGS, controlled_profile
 from .engine import validate
 
 
@@ -57,8 +57,8 @@ def validate_bindings(hass, data):
     ):
         raise ValueError("Select an enabled fan from the native Vallox integration")
     fan = hass.states.get(data["fan_entity"])
-    if fan is None or not {"Home", "Away"}.intersection(
-        fan.attributes.get("preset_modes", [])
+    if fan is None or not any(
+        controlled_profile(mode) for mode in fan.attributes.get("preset_modes") or []
     ):
         raise ValueError("Select an available native Vallox fan")
 

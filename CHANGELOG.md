@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2 — 2026-12-09
+
+- Keep automatic control with Home Assistant 2026.12, whose Vallox integration reports native presets as `home`/`away` and cell states as `heat_recovery`/`defrosting`. Home/Away checks in the controller, manual boost and binding validation now accept either spelling; Boost, Fireplace, Extra, Auto, defrost and unavailable states still hand control to the unit.
+- Preserve ventilation algorithms, entity contracts, settings, curves and the card.
+
 ## 0.8.1 — 2026-11-03
 
 - Bundle shared UI 1.5.0. The fan setting bar is the shared family level meter: the same 6px track as the vehicle battery bars, announced as a meter to assistive technology. Unselected history and curve toggle pills keep their label centred.

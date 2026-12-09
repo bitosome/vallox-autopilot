@@ -1,9 +1,18 @@
 """Public integration constants; no installation-specific entities."""
 
 DOMAIN = "vallox_autopilot"
-VERSION = "0.8.1"
+VERSION = "0.8.2"
 PLATFORMS = ["sensor", "switch", "button", "number", "binary_sensor"]
 CARD_URL = "/vallox_autopilot/card.js"
+# Native presets the controller may adjust. Home Assistant 2026.12 reports
+# translation keys ("home") where earlier releases reported "Home".
+CONTROLLED_PROFILES = frozenset({"home", "away"})
+
+
+def controlled_profile(mode) -> bool:
+    """Return whether a native preset is Home or Away, in either spelling."""
+    return isinstance(mode, str) and mode.strip().lower() in CONTROLLED_PROFILES
+
 DEFAULTS = {
     "sauna_current_threshold": 1.0,
     "sauna_on_seconds": 5,

@@ -113,14 +113,14 @@ class Runtime(unittest.IsolatedAsyncioTestCase):
         await self.hass.async_stop()
         self.tmp.cleanup()
 
-    def fan(self, speed, profile="Home", state="on"):
+    def fan(self, speed, profile="Home", state="on", modes=None):
         self.hass.states.async_set(
             "fan.test",
             state,
             {
                 "percentage": speed,
                 "preset_mode": profile,
-                "preset_modes": ["Home", "Away", "Boost", "Fireplace"],
+                "preset_modes": modes or ["Home", "Away", "Boost", "Fireplace"],
             },
         )
 
@@ -188,6 +188,54 @@ class Runtime(unittest.IsolatedAsyncioTestCase):
             self.hass.states.async_set("sensor.cell", cell)
             await self.m.tick()
             self.assertEqual(self.commands, [])
+
+    async def test_translated_native_profiles_keep_control(self):
+        # Home Assistant 2026.12 reports preset and cell translation keys.
+        modes = ["home", "away", "boost", "fireplace", "extra", "auto"]
+        self.hass.states.async_set("sensor.cell", "heat_recovery")
+        self.hass.states.async_set("sensor.co2", "1400", {"unit_of_measurement": "ppm"})
+        self.fan(30, "home", modes=modes)
+        await self.m.enabled(True)
+        self.assertEqual(self.m.state, "CO₂")
+        self.assertNotIn("notice", self.m.details)
+        self.assertEqual(self.commands[-1]["percentage"], 35)
+        self.m.last_write -= 91
+        self.fan(35, "away", modes=modes)
+        await self.m.tick()
+        self.assertNotEqual(self.m.state, "Native control")
+
+    async def test_translated_special_profiles_and_defrost_yield(self):
+        modes = ["home", "away", "boost", "fireplace", "extra", "auto"]
+        self.m.saved["enabled"] = True
+        for profile, cell in [
+            ("boost", "heat_recovery"),
+            ("fireplace", "heat_recovery"),
+            ("extra", "heat_recovery"),
+            ("auto", "heat_recovery"),
+            ("home", "defrosting"),
+            ("home", "unavailable"),
+        ]:
+            with self.subTest(profile=profile, cell=cell):
+                self.fan(30, profile, modes=modes)
+                self.hass.states.async_set("sensor.cell", cell)
+                await self.m.tick()
+                self.assertEqual(self.m.state, "Native control")
+                self.assertEqual(self.commands, [])
+
+    async def test_manual_boost_accepts_translated_profile(self):
+        self.fan(30, "home", modes=["home", "away", "boost"])
+        await self.m.boost()
+        self.assertEqual(self.commands[-1]["percentage"], 80)
+
+    async def test_bindings_accept_translated_preset_modes(self):
+        from custom_components.vallox_autopilot.config_flow import validate_bindings
+
+        bindings = {**BINDINGS, "sauna_entity": "binary_sensor.sauna"}
+        self.fan(30, "home", modes=["home", "away", "boost"])
+        validate_bindings(self.hass, bindings)
+        self.fan(30, "fireplace", modes=["boost", "fireplace"])
+        with self.assertRaises(ValueError):
+            validate_bindings(self.hass, bindings)
 
     async def test_missing_sensor_fallback(self):
         self.hass.states.async_set("input_boolean.home", "off")
