@@ -9,7 +9,12 @@ from unittest.mock import AsyncMock, patch
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from custom_components.vallox_autopilot.controller import Controller
-from custom_components.vallox_autopilot.engine import demand, validate, ramp
+from custom_components.vallox_autopilot.engine import (
+    demand,
+    ramp,
+    sauna_limit,
+    validate,
+)
 
 BINDINGS = dict(
     fan_entity="fan.test",
@@ -30,6 +35,33 @@ class Engine(unittest.TestCase):
         self.assertEqual(demand({}, 70, 90, 600, True, True, 5).target, 30)
         self.assertEqual(demand({}, 70, 90, 1400, True, True, 5).target, 80)
         self.assertEqual(demand({}, 70, 90, 600, True, None, 5).target, 30)
+
+    def test_sauna_limit_caps_automatic_demand_only(self):
+        capped = demand({}, 45, 45, 1300, True, True, 5, limit=40)
+        self.assertEqual((capped.target, capped.reason), (40, "Sauna limit"))
+        below = demand({}, 45, 45, 600, True, True, 5, limit=40)
+        self.assertEqual((below.target, below.reason), (30, "Home"))
+        boost = demand({}, 45, 45, 1300, True, True, 5, boost=True, limit=40)
+        self.assertEqual((boost.target, boost.reason), (80, "Manual boost"))
+
+    def test_sauna_limit_applies_only_while_sauna_is_known_active(self):
+        self.assertEqual(sauna_limit({}, True, 900), (40, False))
+        self.assertEqual(sauna_limit({}, False, 900, True), (None, False))
+        self.assertEqual(sauna_limit({}, None, 900, True), (None, False))
+
+    def test_sauna_limit_lifts_for_high_co2_with_hysteresis(self):
+        self.assertEqual(sauna_limit({}, True, 1199), (40, False))
+        self.assertEqual(sauna_limit({}, True, 1200), (None, True))
+        self.assertEqual(sauna_limit({}, True, 1100, True), (None, True))
+        self.assertEqual(sauna_limit({}, True, 1099, True), (40, False))
+        # A lost CO₂ reading keeps the last decision.
+        self.assertEqual(sauna_limit({}, True, None, True), (None, True))
+        self.assertEqual(sauna_limit({}, True, None), (40, False))
+
+    def test_sauna_limit_keeps_fallback_baseline(self):
+        low = {"sauna_speed": 15}
+        self.assertEqual(sauna_limit(low, True, 900), (15, False))
+        self.assertEqual(sauna_limit(low, True, None, degraded=True), (30, False))
 
     def test_gradual_and_away(self):
         self.assertEqual(demand({}, 61, 61, 600, True, False, 5).target, 55)
@@ -163,6 +195,64 @@ class Runtime(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.commands[-1]["percentage"], 35)
         await self.m.tick()
         self.assertEqual(len(self.commands), 1)
+
+    def sauna(self, co2, speed):
+        self.hass.states.async_set("binary_sensor.sauna", "on")
+        self.hass.states.async_set(
+            "sensor.co2", str(co2), {"unit_of_measurement": "ppm"}
+        )
+        self.fan(speed)
+        self.m.saved.update(enabled=True, last_command=speed)
+
+    async def test_sauna_limit_lowers_fan_without_release_delay(self):
+        self.sauna(1150, 54)
+        await self.m.tick()
+        self.assertEqual([c["percentage"] for c in self.commands], [40])
+        self.assertEqual(self.m.state, "Sauna limit")
+        self.assertEqual(self.m.details["sauna_speed_limit"], 40)
+        self.assertEqual(self.m.details["desired_speed"], 40)
+        await self.m.tick()
+        self.assertEqual(len(self.commands), 1)
+        self.assertEqual(self.m.saved["hold_until"], 0)
+
+    async def test_sauna_limit_then_normal_release_below_it(self):
+        self.sauna(600, 54)
+        await self.m.tick()
+        self.assertEqual(self.commands[-1]["percentage"], 40)
+        self.m.last_write -= 91
+        await self.m.tick()
+        await self.m.tick()
+        self.assertEqual(len(self.commands), 1)
+        self.assertIn("Holding airflow", self.m.details["notice"])
+
+    async def test_high_co2_lifts_sauna_limit(self):
+        self.sauna(1300, 40)
+        await self.m.tick()
+        self.assertTrue(self.m.details["sauna_limit_lifted"])
+        self.assertIsNone(self.m.details["sauna_speed_limit"])
+        self.assertEqual(self.m.state, "CO₂")
+        self.assertEqual(self.commands[-1]["percentage"], 45)
+
+    async def test_manual_boost_and_hold_override_sauna_limit(self):
+        self.sauna(900, 30)
+        await self.m.boost()
+        self.assertEqual(self.commands[-1]["percentage"], 80)
+        await self.m.boost(cancel=True)
+        self.assertEqual(self.commands[-1]["percentage"], 30)
+        await self.m.tick()  # Acknowledge the command before the outside change.
+        self.fan(60)
+        await self.m.tick()
+        self.assertEqual(self.m.state, "Manual hold")
+        self.assertEqual(len(self.commands), 2)
+
+    async def test_sauna_limit_does_not_command_when_off_or_protected(self):
+        self.sauna(900, 54)
+        self.m.saved["enabled"] = False
+        await self.m.tick()
+        self.m.saved["enabled"] = True
+        self.hass.states.async_set("sensor.cell", "defrosting")
+        await self.m.tick()
+        self.assertEqual(self.commands, [])
 
     async def test_native_actual_not_override(self):
         self.m.saved.update(enabled=True, last_command=30)

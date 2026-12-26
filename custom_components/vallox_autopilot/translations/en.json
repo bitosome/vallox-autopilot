@@ -87,7 +87,9 @@
           "stale_minutes": "Sensor freshness limit",
           "sauna_current_threshold": "Sauna current threshold",
           "sauna_on_seconds": "Sauna activation delay",
-          "sauna_off_minutes": "Sauna release delay"
+          "sauna_off_minutes": "Sauna release delay",
+          "sauna_speed": "Sauna maximum speed",
+          "sauna_co2_release": "Sauna limit CO₂ release"
         }
       }
     },

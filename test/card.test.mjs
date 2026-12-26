@@ -303,6 +303,13 @@ test('times and readings follow the Home Assistant profile; older decisions name
   card.hass={...card.hass,locale:{language:'en',time_format:'12',time_zone:'server'}};await card.updateComplete;
   assert.match(card.shadowRoot.querySelector('.event time').textContent,/AM|PM/);card.remove();
 });
+test('sauna notice states the speed limit or why it is lifted',async()=>{
+  const{card}=fixture();const a=card.hass.states['sensor.test'].attributes;Object.assign(a,{sauna_inhibited:true,sauna_active:true});
+  const text=async()=>{card.hass={...card.hass};await card.updateComplete;return card.shadowRoot.querySelector('.family-notice').textContent};
+  assert.doesNotMatch(await text(),/limit/);
+  a.sauna_speed_limit=40;assert.match(await text(),/Automatic speed limited to 40%\./);
+  a.sauna_speed_limit=null;a.sauna_limit_lifted=true;assert.match(await text(),/Speed limit lifted while CO₂ is high\./);card.remove();
+});
 test('empty decisions and unbound or missing details use the shared wording',async()=>{
   const{card}=fixture();await card.updateComplete;button(card,'Details').click();await card.updateComplete;
   assert.match(card.shadowRoot.querySelector('details .family-async-state').textContent,/No decisions yet/);

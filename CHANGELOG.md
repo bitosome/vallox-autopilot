@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 — 2026-12-26
+
+- Limit automatic fan speed while the sauna is on. New shared settings **Sauna maximum speed** (40%) and **Sauna limit CO₂ release** (1200 ppm) apply after the update; set the maximum to 100% to keep the previous behavior.
+- Lower a fan that is above the limit at once instead of after the release delay. Lift the limit while CO₂ is high and restore it 100 ppm below the release level. Manual boost, manual holds, sensor fallback and native protection keep priority.
+- Show the limit, or that high CO₂ has lifted it, in the card's sauna notice. Status exposes `sauna_speed_limit` and `sauna_limit_lifted`.
+
 ## 0.8.2 — 2026-12-09
 
 - Keep automatic control with Home Assistant 2026.12, whose Vallox integration reports native presets as `home`/`away` and cell states as `heat_recovery`/`defrosting`. Home/Away checks in the controller, manual boost and binding validation now accept either spelling; Boost, Fireplace, Extra, Auto, defrost and unavailable states still hand control to the unit.

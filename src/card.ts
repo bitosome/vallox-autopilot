@@ -59,7 +59,13 @@ const settingGroups = {
   },
   sauna: {
     label: "Sauna",
-    keys: ["sauna_current_threshold", "sauna_on_seconds", "sauna_off_minutes"],
+    keys: [
+      "sauna_speed",
+      "sauna_co2_release",
+      "sauna_current_threshold",
+      "sauna_on_seconds",
+      "sauna_off_minutes",
+    ],
   },
   timing: {
     label: "Winter & timing",
@@ -970,7 +976,13 @@ export class ValloxAutopilotCard extends LitElement {
           ${a.sauna_inhibited
             ? a.sauna_active === true
               ? notice({
-                  message: "Controller humidity boost paused for sauna.",
+                  message: `Controller humidity boost paused for sauna.${
+                    a.sauna_limit_lifted
+                      ? " Speed limit lifted while CO₂ is high."
+                      : validNumber(a.sauna_speed_limit) !== null
+                        ? ` Automatic speed limited to ${value(this.hass, a.sauna_speed_limit, "%")}.`
+                        : ""
+                  }`,
                   tone: "accent",
                   icon: "mdi:heat-wave",
                 })

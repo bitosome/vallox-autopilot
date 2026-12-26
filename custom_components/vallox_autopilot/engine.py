@@ -32,6 +32,24 @@ def validate(config):
         raise ValueError("Speeds must satisfy away ≤ home ≤ boost")
 
 
+# A lifted sauna limit returns only after CO₂ has fallen this far below the release
+# level, so readings hovering around it cannot make the fan speed jump up and down.
+SAUNA_CO2_HYSTERESIS = 100
+
+
+def sauna_limit(config, sauna, co2, lifted=False, degraded=False):
+    """Return (speed limit or None, whether high CO₂ has lifted the limit)."""
+    c = {**DEFAULTS, **config}
+    if sauna is not True:
+        return None, False
+    if co2 is not None:
+        lifted = co2 >= c["sauna_co2_release"] - (SAUNA_CO2_HYSTERESIS if lifted else 0)
+    if lifted:
+        return None, True
+    # Missing inputs keep the home baseline even below a lower sauna limit.
+    return max(c["sauna_speed"], c["home_speed"] if degraded else 0), False
+
+
 def fraction(value, start, full):
     return 0 if value is None else max(0, min(1, (value - start) / (full - start)))
 
@@ -67,6 +85,7 @@ def demand(
     boost=False,
     degraded=False,
     curves=None,
+    limit=None,
 ):
     c = {**DEFAULTS, **config}
     validate(c)
@@ -107,10 +126,15 @@ def demand(
     reason = max(candidates, key=candidates.get)
     if degraded and candidates[reason] <= c["home_speed"]:
         reason = "Sensor fallback"
+    target = candidates[reason]
     if boost:
         reason = "Manual boost"
+        target = candidates[reason]
+    elif limit is not None and target > limit:
+        reason = "Sauna limit"
+        target = limit
     return Demand(
-        round(candidates[reason]),
+        round(target),
         reason,
         winter,
         rag(home, hs, hf, True),

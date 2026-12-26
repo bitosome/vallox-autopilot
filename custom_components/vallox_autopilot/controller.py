@@ -16,7 +16,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.helpers import entity_registry as er
 from .const import DOMAIN, DEFAULTS, BINDINGS, controlled_profile
-from .engine import demand, ramp, validate
+from .engine import demand, ramp, sauna_limit, validate
 from .sauna import SaunaDetector
 from .curves import validate_points, validate_saved, effective_curves
 from .readback import SpeedReadback
@@ -59,6 +59,7 @@ class Controller:
         self.sauna = SaunaDetector()
         self.sauna_timer = None
         self.sauna_deadline = None
+        self.sauna_limit_lifted = False
         self.speed_readback = SpeedReadback(hass, self.tick)
 
     async def setup(self):
@@ -470,6 +471,9 @@ class Controller:
                 v is None for v in [shower, co2, outdoor, sauna, occupied]
             )
             boost = now < self.saved["boost_until"]
+            limit, self.sauna_limit_lifted = sauna_limit(
+                c, sauna, co2, self.sauna_limit_lifted, degraded
+            )
             result = demand(
                 c,
                 home,
@@ -481,6 +485,7 @@ class Controller:
                 boost,
                 degraded,
                 self.saved["response_curves"],
+                limit,
             )
             fan = self.hass.states.get(c["fan_entity"])
             current = fan.attributes.get("percentage") if fan else None
@@ -536,6 +541,8 @@ class Controller:
                 "winter": result.winter,
                 "sauna_inhibited": sauna is not False,
                 "sauna_active": sauna,
+                "sauna_speed_limit": limit,
+                "sauna_limit_lifted": self.sauna_limit_lifted,
                 "occupancy_source": "external"
                 if c.get("home_entity")
                 else "integration",
@@ -644,6 +651,14 @@ class Controller:
                 await self.persist()
             target = result.target
             self.state = result.reason
+            if limit is not None and not boost and current > limit:
+                # A maximum applies at once. The release delay and slow ramp are for
+                # settling air quality, and would outlast much of a sauna session.
+                self.lower_since = 0
+                if not self.last_write or now - self.last_write >= 30:
+                    await self.write(limit, "Sauna limit", now)
+                self.publish()
+                return
             if target < current:
                 if not self.lower_since:
                     self.lower_since = now

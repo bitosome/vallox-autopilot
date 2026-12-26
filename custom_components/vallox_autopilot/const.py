@@ -1,7 +1,7 @@
 """Public integration constants; no installation-specific entities."""
 
 DOMAIN = "vallox_autopilot"
-VERSION = "0.8.2"
+VERSION = "0.9.0"
 PLATFORMS = ["sensor", "switch", "button", "number", "binary_sensor"]
 CARD_URL = "/vallox_autopilot/card.js"
 # Native presets the controller may adjust. Home Assistant 2026.12 reports
@@ -17,6 +17,8 @@ DEFAULTS = {
     "sauna_current_threshold": 1.0,
     "sauna_on_seconds": 5,
     "sauna_off_minutes": 15,
+    "sauna_speed": 40,
+    "sauna_co2_release": 1200,
     "home_speed": 30,
     "away_speed": 10,
     "boost_speed": 80,
@@ -42,6 +44,8 @@ NUMBERS = {
     "sauna_current_threshold": (0.1, 30, 0.1, "A", "Sauna current threshold"),
     "sauna_on_seconds": (1, 120, 1, "s", "Sauna activation delay"),
     "sauna_off_minutes": (1, 120, 1, "min", "Sauna release delay"),
+    "sauna_speed": (10, 100, 1, "%", "Sauna maximum speed"),
+    "sauna_co2_release": (600, 3000, 50, "ppm", "Sauna limit CO₂ release"),
     "home_speed": (10, 100, 1, "%", "Home speed"),
     "away_speed": (10, 100, 1, "%", "Away speed"),
     "boost_speed": (10, 100, 1, "%", "Boost speed"),
