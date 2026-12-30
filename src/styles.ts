@@ -39,7 +39,7 @@ export const styles = [
     .root {
       isolation: isolate;
       display: grid;
-      gap: var(--large-gap);
+      gap: var(--tile-gap);
     }
     button,
     input,
@@ -111,13 +111,15 @@ export const styles = [
     .modal-content,
     .settings-overview {
       display: grid;
-      gap: var(--large-gap);
+      gap: var(--tile-gap);
       min-width: 0;
     }
     .family-dialog-body {
       container-type: inline-size;
     }
     .hero {
+      /* The fan, its bar and the glow are one colour. */
+      --family-level-color: var(--family-active);
       padding: 14px 16px;
     }
     .speed {
@@ -143,9 +145,9 @@ export const styles = [
     }
     .speed strong {
       font-size: 40px;
-      font-weight: 550;
+      font-weight: 600;
       line-height: 1;
-      letter-spacing: -0.055em;
+      letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
     }
     .speed strong.missing {
@@ -183,7 +185,7 @@ export const styles = [
       background: color-mix(in srgb, var(--status-heat-color) 12%, transparent);
     }
     .telemetry.active .telemetry-label {
-      color: var(--status-heat-color);
+      color: var(--primary-text-color);
     }
     /* Decorative flow uses the native MDI fan and theme accent; never indicates
    automation ownership. It moves only with a valid operating reading and, when mapped, measured RPM. */
@@ -196,9 +198,13 @@ export const styles = [
       opacity: 0.35;
       flex-shrink: 0;
     }
+    /* Filled while air is moving. The glow is separate: it shows that automation or a boost is on. */
     .airflow.flowing {
-      color: var(--primary-color);
+      color: var(--icon-on-fill);
       opacity: 1;
+    }
+    .airflow.flowing .airflow-fan {
+      background: var(--family-active);
     }
     .airflow-fan {
       position: absolute;
@@ -206,7 +212,7 @@ export const styles = [
       display: grid;
       place-items: center;
       border-radius: 50%;
-      background: color-mix(in srgb, var(--primary-color) 8%, transparent);
+      background: var(--disc-rest);
     }
     .airflow-fan ha-icon {
       width: 34px;

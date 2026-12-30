@@ -468,7 +468,7 @@ export class ResponseCurves extends LitElement {
       }
       .point-strip span {
         font-size: 11px;
-        color: var(--family-muted);
+        color: var(--family-muted-active);
       }
       .point-fields {
         gap: 8px;

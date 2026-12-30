@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Space Hub look: opaque tiles with 16px corners and 8px gaps. While air is moving, the fan disc is filled in the colour of the glow, and the fan bar has the same colour.
+- The label of a running heater uses the text colour; the tint shows that it is on. The fan speeds on the curve editor's points are easier to read.
+- Needs `@bitosome/ha-card-ui` 1.14.0.
+
 ## 0.9.0 — 2026-12-26
 
 - Limit automatic fan speed while the sauna is on. New shared settings **Sauna maximum speed** (40%) and **Sauna limit CO₂ release** (1200 ppm) apply after the update; set the maximum to 100% to keep the previous behavior.
