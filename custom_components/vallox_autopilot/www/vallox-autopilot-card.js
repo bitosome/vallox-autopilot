@@ -1305,7 +1305,8 @@ const he=1,pe=2,ue=3,me=4,fe=e=>(...t)=>({_$litDirective$:e,values:t});class ge{
     font-size: 12px;
     line-height: 1.5;
   }
-  .family-segment:focus-visible {
+  /* Two classes: inside a dialog its own ring lies outside the button, where the scrolling track would cut it. */
+  .family-segmented .family-segment:focus-visible {
     outline: 3px solid var(--primary-color);
     outline-offset: -3px;
   }
@@ -1806,7 +1807,10 @@ const he=1,pe=2,ue=3,me=4,fe=e=>(...t)=>({_$litDirective$:e,values:t});class ge{
     outline: 1px solid transparent;
     outline-offset: -1px;
   }
-  .family-device-face.chosen .family-device-state { color: var(--family-muted-active); }
+  .family-device-face.chosen .family-device-state,
+  .family-device-face.chosen .family-device-readings,
+  .family-device-face.chosen .reading .family-device-name,
+  .family-device-face.chosen .family-device-value small { color: var(--family-muted-active); }
   /* Only the contents fade: a see-through face would show a neighbour's glow. */
   .family-device-face:disabled { cursor: default; opacity: 1; }
   .family-device-face:disabled:not([aria-busy="true"]) > .family-device-tile:not(:has(.family-device-disc.unavailable)) { opacity: 0.45; }
@@ -2509,11 +2513,11 @@ const he=1,pe=2,ue=3,me=4,fe=e=>(...t)=>({_$litDirective$:e,values:t});class ge{
             ></vallox-ventilation-history>`:this.details(e,t);return Le(this.flow,{title:a?Ht[a].label:"curve"===i?this.curveTitle:"history"===i?"History":"details"===i?"Details":"Settings",content:j`<div class="modal-content">${n}</div>`,wide:"history"===i||"curve"===i,long:"history"===i||"curve"===i})}metric(e){const{label:t,kind:i,unit:a,entity:n}=e,s=!["unknown","unavailable"].includes(this.state?.state??"unavailable")&&"number"==typeof e.reading&&Number.isFinite(e.reading),r=s?Ut(this.hass,e.reading):ut,o=s?qt[e.rag??""]:void 0,l=s&&Math.abs(e.reading)>=1e3,c=function(e){const t=!1===e.available,i=j`${$t({name:e.label,shortName:e.shortLabel,icon:e.icon,disc:e.disc,value:e.value??"",unit:e.unit,state:e.note,status:e.tone,on:e.on,tone:e.activeTone,unavailable:t})}${!e.status||t||e.ariaLabel?V:j`<span class="family-visually-hidden">${e.status}</span>`}`,a=`family-device-face ${e.on&&!t?"on":""} ${e.className||""}`.replace(/\s+/g," ").trim();return e.onClick?j`<button
         type="button"
         class=${a}
-        title=${Ie(e.status)}
+        title=${Ie(t?void 0:e.status)}
         aria-label=${Ie(e.ariaLabel)}
         aria-haspopup=${Ie(e.hasPopup)}
         @click=${e.onClick}
-      >${i}</button>`:j`<div class=${a} title=${Ie(e.status)}>${i}</div>`}({label:t,shortLabel:l?`${t} ${a}`:void 0,className:l?"long-value":void 0,value:r,unit:s?a:void 0,icon:e.icon,available:s,...o,onClick:n?()=>this.more(n):void 0,ariaLabel:n?`${i?`${t} ${i}`:t}: ${r}${s?` ${a}`:""}${o?`; ${o.status}`:""}. Open details`:void 0});return i&&!n?j`<div class="family-tile-wrap">
+      >${i}</button>`:j`<div class=${a} title=${Ie(t?void 0:e.status)}>${i}</div>`}({label:t,shortLabel:l?`${t} ${a}`:void 0,className:l?"long-value":void 0,value:r,unit:s?a:void 0,icon:e.icon,available:s,...o,onClick:n?()=>this.more(n):void 0,ariaLabel:n?`${i?`${t} ${i}`:t}: ${r}${s?` ${a}`:""}${o?`; ${o.status}`:""}. Open details`:void 0});return i&&!n?j`<div class="family-tile-wrap">
           <span class="family-visually-hidden">${i}</span>${c}
         </div>`:c}fact(e,t,i="",a){const n="number"==typeof t&&Number.isFinite(t),s="string"==typeof t?t:Ut(this.hass,t);return function(e){const t=j`<span class="family-fact-label">${e.label}</span
     ><strong class=${e.missing?"family-fact-value family-unavailable":"family-fact-value"}

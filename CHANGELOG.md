@@ -15,7 +15,7 @@
 - History: the period is one choice of three buttons, and the graph buttons fill two rows on a phone.
 - Details: plain rows, with the note under them and Recent decisions last. The filter date and the native states are written in words instead of as raw values.
 - The fallback notice names each failed sensor with its reason, and the sensor's red tile opens it. An input without a tile of its own is a row under the notice. Controller messages are notices.
-- Needs `@bitosome/ha-card-ui` 2.0.0.
+- Uses `@bitosome/ha-card-ui` 2.0.0.
 
 ## 0.10.0 — 2026-12-30
 
