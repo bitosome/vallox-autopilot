@@ -1,6 +1,7 @@
 import { LitElement, html, svg, css, nothing, type PropertyValues } from "lit";
 import {
   UI_ICONS,
+  navigationRow,
   notice,
   togglePill,
   formatHassNumber,
@@ -12,6 +13,7 @@ import { styles } from "./styles";
 const definitions = {
   home: {
     label: "Home humidity",
+    icon: "mdi:water-percent",
     unit: "%",
     lo: 20,
     hi: 100,
@@ -20,6 +22,7 @@ const definitions = {
   },
   shower: {
     label: "Shower humidity",
+    icon: "mdi:shower-head",
     unit: "%",
     lo: 20,
     hi: 100,
@@ -28,6 +31,7 @@ const definitions = {
   },
   excess: {
     label: "Shower rise",
+    icon: "mdi:trending-up",
     unit: "points",
     lo: 0,
     hi: 40,
@@ -36,6 +40,7 @@ const definitions = {
   },
   co2: {
     label: "CO₂",
+    icon: "mdi:molecule-co2",
     unit: "ppm",
     lo: 400,
     hi: 3000,
@@ -333,7 +338,6 @@ export class ResponseCurves extends LitElement {
         margin: 10px 0 0;
       }
       .hint {
-        padding: 0;
         margin-top: 8px;
         font-size: 11px;
       }
@@ -363,45 +367,20 @@ export class ResponseCurves extends LitElement {
       }
       .curve-list {
         display: grid;
-        gap: 8px;
+        gap: var(--tile-gap);
         margin-top: 12px;
       }
-      .curve-summary {
-        display: flex;
-        width: 100%;
-        align-items: center;
-        gap: 10px;
-        text-align: left;
-        padding: 14px 12px;
-        min-height: 82px;
-      }
-      .summary-copy {
-        flex: 1;
-        min-width: 0;
-        display: grid;
-        gap: 6px;
-      }
-      .summary-copy strong {
-        font-size: 13px;
-      }
-      .summary-copy span {
-        font-size: 11px;
-        color: var(--family-muted);
-      }
       .spark {
-        width: 76px;
-        height: 38px;
-        flex-shrink: 0;
+        display: block;
+        width: 64px;
+        max-width: 100%;
+        height: 27px;
       }
       .spark polyline {
         stroke: var(--primary-color);
         stroke-width: 2;
         fill: none;
         stroke-linejoin: round;
-      }
-      .curve-summary > ha-icon {
-        width: 18px;
-        --mdc-icon-size: 18px;
       }
       .curve-panel {
         padding: 12px;
@@ -841,23 +820,25 @@ export class ResponseCurves extends LitElement {
                 : 0;
           const lo = points[0]?.x ?? 0,
             hi = points[points.length - 1]?.x ?? 1;
-          return html`<button
-            class="surface family-surface curve-summary"
-            aria-label=${`Edit ${d.label} curve`}
-            @click=${() => this.open(key)}
-          >
-            <div class="summary-copy">
-              <strong>${d.label}</strong
-              ><span
-                ><span class=${missing(readingText)}>${readingText}</span> ·
-                ${paused
-                  ? "Paused for sauna"
-                  : points.length && typeof reading === "number"
-                    ? `${Math.round(this.response(points, reading + shift))}% curve request`
-                    : "No response"}</span
+          return navigationRow({
+            label: d.label,
+            icon: d.icon,
+            className: "curve-summary",
+            ariaLabel: `Edit ${d.label} curve`,
+            secondary: html`<span class=${missing(readingText)}
+                >${readingText}</span
               >
-            </div>
-            <svg class="spark" viewBox="0 0 100 42" aria-hidden="true">
+              ·
+              ${paused
+                ? "Paused for sauna"
+                : points.length && typeof reading === "number"
+                  ? `${Math.round(this.response(points, reading + shift))}% curve request`
+                  : "No response"}`,
+            trailing: html`<svg
+              class="spark"
+              viewBox="0 0 100 42"
+              aria-hidden="true"
+            >
               <polyline
                 points=${points
                   .map(
@@ -865,9 +846,10 @@ export class ResponseCurves extends LitElement {
                       `${4 + ((p.x - lo) / (hi - lo || 1)) * 92},${39 - p.y * 0.35}`,
                   )
                   .join(" ")}
-              ></polyline></svg
-            ><ha-icon aria-hidden="true" icon=${UI_ICONS.next}></ha-icon>
-          </button>`;
+              ></polyline>
+            </svg>`,
+            onClick: () => this.open(key),
+          });
         })}
       </div>
       <p class="hint">

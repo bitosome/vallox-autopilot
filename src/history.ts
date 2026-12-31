@@ -39,7 +39,8 @@ export class VentilationHistory extends LitElement {
         margin-bottom: 12px;
       }
       .history-tools button {
-        flex: 1;
+        flex: 1 1 auto;
+        white-space: nowrap;
         font-size: 12px;
         padding: 8px;
       }

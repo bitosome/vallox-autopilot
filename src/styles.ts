@@ -2,21 +2,21 @@ import { css } from "lit";
 import {
   familyStyles,
   headerStyles,
-  metricStyles,
-  navigationStyles,
   telemetryStyles,
   dialogStyles,
   componentStyles,
+  controlStyles,
+  tileStyles,
   glowStyles,
 } from "@bitosome/ha-card-ui";
 export const styles = [
   familyStyles,
   headerStyles,
-  metricStyles,
-  navigationStyles,
   telemetryStyles,
   dialogStyles,
   componentStyles,
+  controlStyles,
+  tileStyles,
   glowStyles,
   css`
     :host {
@@ -74,31 +74,6 @@ export const styles = [
       position: relative;
       min-height: 44px;
     }
-    .metrics {
-      --family-metric-columns: 3;
-      --family-metric-height: 112px;
-    }
-    .metric-label {
-      min-height: 2.6em;
-      align-self: start;
-    }
-    .fan-telemetry {
-      margin-top: 12px;
-    }
-    .telemetry {
-      background: transparent;
-    }
-    .telemetry-label {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .telemetry.active {
-      border-radius: 8px;
-    }
-    .temperatures {
-      grid-column: 1/-1;
-    }
     .mode {
       position: absolute;
       inset: 0;
@@ -117,109 +92,102 @@ export const styles = [
     .family-dialog-body {
       container-type: inline-size;
     }
+    /* A tile that cannot act fades inside its face: a see-through face would show a glow. */
+    .family-device-face:disabled {
+      opacity: 1;
+    }
+    .family-device-face:disabled > .family-device-tile {
+      opacity: 0.45;
+    }
+    /* The shape of every tile, larger: disc, label, value. */
     .hero {
       /* The fan, its bar and the glow are one colour. */
       --family-level-color: var(--family-active);
-      padding: 14px 16px;
-    }
-    .speed {
+      --family-telemetry-on: var(--family-heat-text);
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: 12px;
+    }
+    .hero.on {
+      --secondary-text-color: var(--family-muted-active);
+      background: var(--tile-face-active);
+    }
+    .hero-reading {
+      display: flex;
       align-items: center;
       gap: 12px;
-      margin: 0 0 10px;
+      min-width: 0;
     }
     .speed-values {
+      display: grid;
+      gap: 2px;
       min-width: 0;
-      justify-self: start;
-      min-height: 64px;
-      padding: 0;
-      text-align: left;
-      background: transparent;
-      border-radius: 8px;
     }
     .speed-reading {
       display: flex;
       align-items: baseline;
       gap: 3px;
     }
-    .speed strong {
+    .speed-reading strong {
       font-size: 40px;
       font-weight: 600;
       line-height: 1;
       letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
     }
-    .speed strong.missing {
-      font-size: clamp(20px, 7cqw, 28px);
-      overflow-wrap: anywhere;
-      letter-spacing: -0.02em;
+    .speed-reading strong.missing {
+      font-size: 24px;
+      line-height: 1.25;
     }
     .speed-reading > span {
       font-size: 19px;
-      color: var(--family-muted);
+      color: var(--secondary-text-color);
     }
     .speed-caption {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 3px;
       font-size: 12px;
-      color: var(--family-muted);
-      line-height: 1.6;
+      line-height: 1.3;
+      color: var(--secondary-text-color);
     }
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-top: 8px;
+    .hero-actions {
+      display: grid;
     }
-    .telemetry-label ha-icon {
-      width: 13px;
-      height: 13px;
-      --mdc-icon-size: 13px;
-      flex-basis: 13px;
+    /* The word must stay whole in a third of a phone. */
+    .hero .family-telemetry-value.family-unavailable {
+      font-size: 11px;
+      font-weight: 400;
     }
-    .telemetry.active {
-      background: color-mix(in srgb, var(--status-heat-color) 12%, transparent);
+    @container (max-width: 340px) {
+      .hero .family-telemetry-value.family-unavailable {
+        font-size: 10px;
+      }
     }
-    .telemetry.active .telemetry-label {
-      color: var(--primary-text-color);
-    }
-    /* Decorative flow uses the native MDI fan and theme accent; never indicates
-   automation ownership. It moves only with a valid operating reading and, when mapped, measured RPM. */
+    /* Decorative flow uses the native MDI fan; it never indicates automation ownership. It is
+       filled and turns only with a valid operating reading and, when mapped, measured RPM. The
+       glow is separate: it shows that automation or a boost is on. */
     .airflow {
-      position: relative;
-      width: 56px;
-      height: 56px;
-      pointer-events: none;
-      color: var(--family-muted);
-      opacity: 0.35;
-      flex-shrink: 0;
-    }
-    /* Filled while air is moving. The glow is separate: it shows that automation or a boost is on. */
-    .airflow.flowing {
-      color: var(--icon-on-fill);
-      opacity: 1;
-    }
-    .airflow.flowing .airflow-fan {
-      background: var(--family-active);
-    }
-    .airflow-fan {
-      position: absolute;
-      inset: 0;
       display: grid;
       place-items: center;
+      width: 56px;
+      height: 56px;
+      flex: none;
       border-radius: 50%;
       background: var(--disc-rest);
+      color: var(--secondary-text-color);
+      pointer-events: none;
+      transition:
+        background-color 0.16s ease,
+        color 0.16s ease;
     }
-    .airflow-fan ha-icon {
-      width: 34px;
-      height: 34px;
-      --mdc-icon-size: 34px;
+    .airflow.flowing {
+      background: var(--family-active);
+      color: var(--icon-on-fill);
     }
-    .flowing .airflow-fan ha-icon {
+    .airflow ha-icon {
+      width: 36px;
+      height: 36px;
+      --mdc-icon-size: 36px;
+    }
+    .airflow.flowing ha-icon {
       animation: airflow-spin var(--airflow-duration, 8s) linear infinite;
     }
     @keyframes airflow-spin {
@@ -227,30 +195,9 @@ export const styles = [
         transform: rotate(360deg);
       }
     }
-    .metric-top .dot {
-      grid-column: 2;
-      grid-row: 1;
-    }
-    .dot {
-      height: 7px;
-      width: 7px;
-      border-radius: 50%;
-      margin-left: auto;
-      flex-shrink: 0;
-      background: var(--family-muted);
-    }
-    .dot.green {
-      background: var(--family-success);
-    }
-    .dot.amber {
-      background: var(--family-warning);
-    }
-    .dot.red {
-      background: var(--family-error);
-    }
-
     .input-issues {
-      padding: 0 12px;
+      display: grid;
+      gap: var(--tile-gap);
     }
     .data-row {
       display: flex;
@@ -283,90 +230,44 @@ export const styles = [
       color: var(--family-muted);
       line-height: 1.6;
       margin: 0;
-      padding: 0 8px;
     }
     .group {
-      padding: 8px 16px;
+      padding: 8px 12px;
     }
-    summary {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      cursor: pointer;
-      min-height: 44px;
-      padding: 11px 0;
-      font-size: 13px;
-      font-weight: 600;
-      list-style: none;
-    }
-    summary::-webkit-details-marker {
-      display: none;
-    }
-    summary ha-icon {
-      width: 16px;
-      height: 16px;
-      --mdc-icon-size: 16px;
-      flex-basis: 16px;
-      color: var(--family-muted);
-    }
-    details[open] > summary ha-icon {
-      transform: rotate(180deg);
-    }
-    .settings-link {
-      display: grid;
-      grid-template-columns: 22px minmax(0, 1fr) 22px;
-      align-items: center;
-      gap: 12px;
-      min-height: 56px;
-      padding: 14px 16px;
-      text-align: left;
+    /* A native button has a padding of its own; the disc lines up with the rows above. */
+    .family-disclosure-toggle {
+      padding: 0;
     }
     .settings-fields {
       display: grid;
-      gap: 12px;
+      gap: var(--tile-gap);
       min-width: 0;
     }
     .setting-field {
       display: grid;
       gap: 12px;
-      padding: 16px;
+      padding: 10px 12px;
       min-width: 0;
-    }
-    .setting-field > label {
-      font-size: 14px;
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-    .setting-controls {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
     }
     .setting-input-unit {
       display: flex;
       align-items: center;
       gap: 8px;
-      flex: 1 1 112px;
-      min-width: 0;
     }
     .setting-input-unit input {
-      width: 100%;
-      min-width: 64px;
+      width: 76px;
       min-height: 44px;
       font-size: 16px;
       border: 1px solid var(--divider-color, #0002);
       border-radius: 10px;
-      padding: 8px 12px;
+      padding: 8px 10px;
       background: var(--family-surface);
     }
     .setting-input-unit small {
-      color: var(--family-muted);
-      flex: 0 0 auto;
-    }
-    .setting-field .family-action {
-      flex: 0 0 auto;
+      /* As wide as "%/min", so the fields of a page line up. */
+      min-width: 38px;
+      font-size: 12px;
+      color: var(--secondary-text-color);
     }
     .event {
       display: flex;
@@ -379,35 +280,6 @@ export const styles = [
     .event time {
       color: var(--family-muted);
       flex-shrink: 0;
-    }
-    @container (max-width:340px) {
-      .hero {
-        padding: 12px;
-      }
-      .speed-caption {
-        font-size: 12px;
-      }
-      .airflow {
-        width: 48px;
-        height: 48px;
-      }
-      .speed strong {
-        font-size: 38px;
-      }
-      .pill {
-        padding: 8px 10px;
-      }
-      .setting {
-        flex-wrap: wrap;
-        padding: 8px 0;
-      }
-    }
-    @container (max-width:300px) {
-      .metric strong {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 2px;
-      }
     }
     @media (prefers-reduced-motion: reduce) {
       *,
