@@ -46,7 +46,7 @@ test('header opens settings and hands native controls back to HA while telemetry
 
 test('curve summaries are compact and navigation preserves a failed edit',async()=>{const{card}=curveFixture();await card.updateComplete;button(card,'Settings').click();await card.updateComplete;const c=card.shadowRoot.querySelector('vallox-response-curves');await c.updateComplete;assert.equal(c.shadowRoot.querySelectorAll('.curve-summary').length,4);assert.equal(c.shadowRoot.querySelector('.graph'),null);button(c,'Home humidity').click();await c.updateComplete;card.hass.callService=async()=>{throw Error('Offline')};button(c,'Add point').click();await settled(card,c);button(card,'History').click();await card.updateComplete;assert.equal(card.tab,'settings');assert.match(card.shadowRoot.textContent,/Discard unsaved curve changes/);button(card,'Keep editing').click();await card.updateComplete;button(c,'Reload shared curve').click();await c.updateComplete;button(card,'History').click();await card.updateComplete;assert.equal(card.tab,'history');card.remove()});
 
-test('history uses native cards with configured entities and selected period',async()=>{const configs=[];window.loadCardHelpers=async()=>({createCardElement(config){configs.push(config);return document.createElement('div')}});const{card}=fixture();Object.assign(card.hass.states['sensor.test'].attributes.entities,{fan_setting:'sensor.renamed_speed'});Object.assign(card.hass.states['sensor.test'].attributes.bindings,{co2_entity:'sensor.renamed_co2'});card.hass.states['sensor.renamed_speed']={state:'32',attributes:{}};card.hass.states['sensor.renamed_co2']={state:'800',attributes:{}};await card.updateComplete;button(card,'History').click();await card.updateComplete;const h=card.shadowRoot.querySelector('vallox-ventilation-history');await settled(card,h);assert.equal(h.shadowRoot.querySelector('select').value,'24');assert.deepEqual(configs[0],{type:'history-graph',hours_to_show:24,entities:[{entity:'sensor.renamed_speed',name:'Fan setting'}]});button(h,'CO₂').click();await settled(card,h);assert.equal(configs.at(-1).entities[0].entity,'sensor.renamed_co2');const select=h.shadowRoot.querySelector('select');select.value='72';select.dispatchEvent(new Event('change'));await settled(card,h);assert.equal(configs.at(-1).hours_to_show,72);assert.equal(h.chart.hass,card.hass);card.remove();delete window.loadCardHelpers});
+test('history uses native cards with configured entities and selected period',async()=>{const configs=[];window.loadCardHelpers=async()=>({createCardElement(config){configs.push(config);return document.createElement('div')}});const{card}=fixture();Object.assign(card.hass.states['sensor.test'].attributes.entities,{fan_setting:'sensor.renamed_speed'});Object.assign(card.hass.states['sensor.test'].attributes.bindings,{co2_entity:'sensor.renamed_co2'});card.hass.states['sensor.renamed_speed']={state:'32',attributes:{}};card.hass.states['sensor.renamed_co2']={state:'800',attributes:{}};await card.updateComplete;button(card,'History').click();await card.updateComplete;const h=card.shadowRoot.querySelector('vallox-ventilation-history');await settled(card,h);assert.equal(h.shadowRoot.querySelector('[role=radiogroup] [aria-checked=true]').textContent.trim(),'24 hours');assert.deepEqual(configs[0],{type:'history-graph',hours_to_show:24,entities:[{entity:'sensor.renamed_speed',name:'Fan setting'}]});button(h,'CO₂').click();await settled(card,h);assert.equal(configs.at(-1).entities[0].entity,'sensor.renamed_co2');button(h,'72 hours').click();await settled(card,h);assert.equal(configs.at(-1).hours_to_show,72);assert.equal(h.chart.hass,card.hass);card.remove();delete window.loadCardHelpers});
 
 test('obsolete history requests cannot replace the current selection',async()=>{let resolve;window.loadCardHelpers=()=>new Promise(r=>resolve=r);const h=document.createElement('vallox-ventilation-history');h.hass={states:{'sensor.speed':{state:'20'},'sensor.co2':{state:'800'}}};h.readings={entities:{fan_setting:'sensor.speed'},bindings:{co2_entity:'sensor.co2'}};document.body.append(h);await h.updateComplete;const first=resolve;h.selected='co2';await h.updateComplete;const latest=resolve;const make={createCardElement(config){const el=document.createElement('div');el.dataset.entity=config.entities[0].entity;return el}};latest(make);await new Promise(r=>setTimeout(r,0));await h.updateComplete;first(make);await new Promise(r=>setTimeout(r,0));assert.equal(h.chart.dataset.entity,'sensor.co2');h.remove();delete window.loadCardHelpers});
 test('pending target does not masquerade as acknowledged native setting',async()=>{const{card}=fixture();const a=card.hass.states['sensor.test'].attributes;Object.assign(a,{speed_refresh_pending:true,desired_speed:80,requested_speed:80});await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.speed-reading strong').textContent,'36');card.hass.states['fan.native'].attributes.percentage=80;card.hass={...card.hass};await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.speed-reading strong').textContent,'80');card.remove()});
@@ -64,7 +64,10 @@ test('unavailable metrics have a neutral accessible state and no fabricated unit
   await card.updateComplete;
   const metric=card.shadowRoot.querySelector('.family-tile-grid .family-device-face');
   assert.equal(metric.tagName,'DIV');
-  assert.equal(metric.querySelector('.family-device-name.full').textContent,'Home humidity');
+  // The short label, and the word it leaves out for a screen reader: each once.
+  assert.equal(metric.querySelector('.family-device-name').textContent,'Home');
+  assert.equal(metric.parentElement.querySelector('.family-visually-hidden').textContent,'humidity');
+  assert.equal(metric.parentElement.textContent.match(/home/gi).length,1);
   assert.equal(metric.querySelector('[data-tone]'),null);
   assert.equal(metric.querySelector('small'),null);
   assert.equal(metric.querySelector('.family-device-value'),null);
@@ -82,7 +85,7 @@ test('mapped metrics keep native more-info and passive details are not buttons',
   let entity;card.addEventListener('hass-more-info',e=>entity=e.detail.entityId);
   metric.click();assert.equal(entity,'sensor.co2');
   button(card,'Details').click();await card.updateComplete;
-  const profile=[...card.shadowRoot.querySelectorAll('.data-row')].find(el=>el.textContent.includes('Native profile'));
+  const profile=[...card.shadowRoot.querySelectorAll('.family-fact')].find(el=>el.textContent.includes('Native profile'));
   assert.equal(profile.tagName,'DIV');
   assert.equal(calls.length,0);
   card.remove();
@@ -321,9 +324,9 @@ test('empty decisions and unbound or missing details use the shared wording',asy
   const{card}=fixture();await card.updateComplete;button(card,'Details').click();await card.updateComplete;
   card.shadowRoot.querySelector('.family-disclosure-toggle').click();await card.updateComplete;
   assert.match(card.shadowRoot.querySelector('.family-disclosure .family-async-state').textContent,/No decisions yet/);
-  const rows=[...card.shadowRoot.querySelectorAll('.data-row')];
+  const rows=[...card.shadowRoot.querySelectorAll('.family-fact')];
   assert.match(rows.find(r=>r.textContent.includes('Filter service')).textContent,/Not configured/);
-  const sauna=rows.find(r=>r.textContent.includes('Sauna'));assert.ok(sauna.querySelector('b.family-unavailable'));card.remove();
+  const sauna=rows.find(r=>r.textContent.includes('Sauna'));assert.ok(sauna.querySelector('.family-fact-value.family-unavailable'));card.remove();
 });
 test('history keeps empty, loading and failed states distinct with one retry',async()=>{
   let attempts=0;window.loadCardHelpers=async()=>{attempts++;throw Error('Could not load history')};
@@ -354,14 +357,18 @@ test('one tile shape in one grid: six readings, then boost and the two pages',as
   Object.assign(a,{outdoor_temperature:8,supply_temperature:18.4,extract_temperature:21});await card.updateComplete;
   const grids=[...card.shadowRoot.querySelectorAll('.family-tile-grid')];
   assert.deepEqual(grids.map(g=>[...g.querySelectorAll('.family-device-face')].map(t=>(t.querySelector('.family-device-name.short')??t.querySelector('.family-device-name')).textContent)),
-    [['Home','Shower','CO₂','Outside','Supply air','Extract air'],['Boost','History','Details']]);
+    [['Home','Shower','CO₂ ppm','Outside','Supply air','Extract air'],['Boost','History','Details']]);
   const tiles=grids.flatMap(g=>[...g.querySelectorAll('.family-device-face')]);
   assert.ok(tiles.every(discFirst));
   // The rating that was a dot tints the disc, and is said in words.
   assert.deepEqual(tiles.slice(0,4).map(t=>t.querySelector('.family-device-disc').dataset.tone),['success','warning','warning',undefined]);
   assert.match(tiles[1].querySelector('.family-visually-hidden').textContent,/Watch/);
   const hero=card.shadowRoot.querySelector('.hero');
-  assert.ok(hero.querySelector('.hero-reading').firstElementChild.classList.contains('airflow'));
+  assert.ok(hero.querySelector('.hero-reading').firstElementChild.matches('.airflow.family-device-disc.large.on'));
+  // A command does not belong in a navigation landmark.
+  assert.equal(card.shadowRoot.querySelector('nav'),null);
+  assert.equal(grids[1].getAttribute('role'),'group');assert.equal(grids[1].getAttribute('aria-label'),'Boost, history and details');
+  assert.deepEqual([...grids[1].querySelectorAll('button')].map(b=>[b.dataset.action??b.dataset.nav,b.getAttribute('aria-haspopup')]),[['boost',null],['history','dialog'],['details','dialog']]);
   assert.equal(hero.querySelector('.family-action'),null);
   // The header stands on the shell; its disc is lit while the fan runs.
   const header=card.shadowRoot.querySelector('.root > .family-header');
@@ -372,9 +379,9 @@ test('one tile shape in one grid: six readings, then boost and the two pages',as
 test('a running boost lights its tile, counts down without new readings and ends on a press',async(t)=>{
   t.mock.timers.enable({apis:['setTimeout','Date'],now:Date.UTC(2026,0,5,12)});
   const{card,calls}=fixture();const a=card.hass.states['sensor.test'].attributes;a.boost_until=Date.now()/1000+12.5*60;
-  await card.updateComplete;const tile=()=>card.shadowRoot.querySelector('nav .family-tile-wrap .family-device-face');
+  await card.updateComplete;const tile=()=>card.shadowRoot.querySelector('[data-action=boost]');
   assert.ok(tile().classList.contains('on'));assert.ok(tile().querySelector('.family-device-disc.on'));
-  assert.ok(card.shadowRoot.querySelector('nav .glow-under .glow-overlay'));
+  assert.ok(tile().parentElement.querySelector('.glow-under .glow-overlay'));
   assert.equal(tile().querySelector('.family-device-state').textContent.trim(),'13 min left');
   assert.match(tile().getAttribute('aria-label'),/^End boost · 13 min left, until \d/);
   t.mock.timers.tick(31000);await card.updateComplete;
@@ -392,7 +399,88 @@ test('every row of a settings page has its disc on the left, and a label still f
   assert.deepEqual(rows.map(r=>r.querySelector('strong').textContent),['Home humidity','Shower humidity','Shower rise','CO₂','Airflow','Native controls']);
   assert.ok(rows.every(r=>r.firstElementChild.classList.contains('family-row-disc')));
   button(card,'Airflow').click();await card.updateComplete;
-  const field=card.shadowRoot.querySelector('.setting-field .family-control-row');
-  assert.ok(field.firstElementChild.classList.contains('family-row-disc'));
-  assert.equal(field.querySelector('label').getAttribute('for'),field.querySelector('input').id);card.remove();
+  const field=card.shadowRoot.querySelector('.family-group .setting-field .family-control-row');
+  // The disc and the name are the label, so a tap on either reaches the field.
+  const label=field.querySelector('label');
+  assert.ok(label.firstElementChild.classList.contains('family-row-disc'));assert.equal(label.textContent.trim(),'Home speed');
+  assert.equal(label.getAttribute('for'),field.querySelector('input').id);card.remove();
+});
+const heroLit=card=>[card.shadowRoot.querySelector('.hero').classList.contains('on'),!!card.shadowRoot.querySelector('.hero').parentElement.querySelector('.glow-overlay')];
+test('the main tile is lit only while its setting is known, and says a missing one with the alert disc',async()=>{
+  const{card}=fixture();card.hass.states['switch.renamed_auto'].state='on';
+  card.hass.states['sensor.test'].attributes.boost_until=Date.now()/1000+600;await card.updateComplete;
+  const disc=()=>card.shadowRoot.querySelector('.hero .family-device-disc');
+  assert.deepEqual(heroLit(card),[true,true]);assert.equal(disc().querySelector('ha-icon').getAttribute('icon'),'mdi:fan');
+  for(const state of ['unavailable','unknown']){
+    card.hass.states['fan.native'].state=state;card.hass={...card.hass};await card.updateComplete;
+    assert.deepEqual(heroLit(card),[false,false]);
+    assert.ok(disc().classList.contains('unavailable'));assert.equal(disc().classList.contains('on'),false);
+    assert.equal(disc().querySelector('ha-icon').getAttribute('icon'),'mdi:alert-circle-outline');
+  }
+  // The boost of the controller runs on, and its own tile says so.
+  assert.ok(card.shadowRoot.querySelector('[data-action=boost]').classList.contains('on'));
+  card.hass.states['fan.native'].state='on';card.hass.states['sensor.test'].state='unavailable';card.hass={...card.hass};await card.updateComplete;
+  assert.deepEqual(heroLit(card),[false,false]);assert.equal(disc().classList.contains('unavailable'),false);card.remove();
+});
+test('from 1,000 on the unit is in the short label, so a tile in a third of a phone keeps its height',async()=>{
+  const{card}=fixture();await card.updateComplete;
+  const co2=()=>card.shadowRoot.querySelectorAll('.family-tile-grid .family-device-face')[2];
+  assert.equal(co2().querySelector('.family-device-name.short').textContent,'CO₂ ppm');assert.equal(co2().querySelector('.family-device-name.full').textContent,'CO₂');
+  assert.ok(co2().classList.contains('long-value'));assert.equal(co2().querySelector('.family-device-value').textContent,'1,200ppm');
+  card.hass.states['sensor.test'].attributes.co2=980;card.hass={...card.hass};await card.updateComplete;
+  assert.equal(co2().querySelector('.family-device-name.short'),null);assert.equal(co2().classList.contains('long-value'),false);
+  assert.equal(co2().querySelector('.family-device-value').textContent,'980ppm');card.remove();
+});
+test('the humidity tiles have one-word labels and full accessible names',async()=>{
+  const{card}=fixture();const a=card.hass.states['sensor.test'].attributes;
+  a.entities.home_humidity='sensor.home';a.bindings.shower_humidity_entity='sensor.shower';
+  card.hass.states['sensor.home']={state:'50',attributes:{}};card.hass.states['sensor.shower']={state:'64',attributes:{}};await card.updateComplete;
+  const tiles=[...card.shadowRoot.querySelectorAll('.family-tile-grid .family-device-face')].slice(0,2);
+  assert.deepEqual(tiles.map(t=>t.querySelector('.family-device-name').textContent),['Home','Shower']);
+  assert.deepEqual(tiles.map(t=>t.getAttribute('aria-label')),['Home humidity: 50 %; In range. Open details','Shower humidity: 64 %; Watch. Open details']);
+  assert.ok(tiles.every(t=>!t.querySelector('.family-visually-hidden')));card.remove();
+});
+test('a running post-heater has the colour of heat',async()=>{
+  const{card}=fixture();telemetry(card,{post_heater_active:true});await card.updateComplete;
+  const lit=card.shadowRoot.querySelectorAll('.family-telemetry-cell.on');assert.equal(lit.length,1);assert.ok(lit[0].classList.contains('heat'));card.remove();
+});
+test('an error stays with its setting, and no notice stands in a dialog footer',async()=>{
+  const{card}=fixture();Object.assign(card.hass.states,{'number.away':{state:'10',attributes:{friendly_name:'Away speed',min:10,max:100,step:1,unit_of_measurement:'%'}}});
+  card.hass.states['sensor.test'].attributes.entities.away_speed='number.away';
+  const input=await settingGroup(card);const fields=()=>[...card.shadowRoot.querySelectorAll('.setting-field')];
+  assert.equal(fields().length,2);assert.equal(fields()[0].closest('.family-group'),fields()[1].closest('.family-group'));
+  typeNumber(input,'500');await card.updateComplete;button(card,'Save Home speed').click();await card.updateComplete;
+  assert.match(fields()[0].querySelector('[role=alert]').textContent,/Enter a value from 10 to 100/);assert.equal(fields()[1].querySelector('[role=alert]'),null);
+  assert.equal(card.shadowRoot.querySelector('.family-dialog-footer'),null);
+  // The card behind the dialog does not repeat it, and it goes with the draft.
+  assert.equal(card.shadowRoot.querySelectorAll('[role=alert]').length,1);
+  card.shadowRoot.querySelector('dialog [aria-label=Back]').click();await card.updateComplete;button(card,'Discard changes').click();await card.updateComplete;
+  button(card,'Airflow').click();await card.updateComplete;assert.equal(card.shadowRoot.querySelector('[role=alert]'),null);
+  // While Home Assistant confirms, the setting itself says so.
+  const again=card.shadowRoot.querySelector('input');typeNumber(again,'35');await card.updateComplete;button(card,'Save Home speed').click();await new Promise(r=>setTimeout(r,0));await card.updateComplete;
+  assert.match(fields()[0].querySelector('label [role=status]').textContent,/Waiting for Home Assistant/);assert.equal(card.shadowRoot.querySelector('.family-dialog-footer'),null);card.remove();
+});
+test('details are plain facts with words for raw states, then a note and the decisions',async()=>{
+  const{card}=fixture();const a=card.hass.states['sensor.test'].attributes;Object.assign(a,{profile:'home',cell_state:'heat_recovery'});
+  a.bindings.filter_entity='sensor.filter';card.hass.states['sensor.filter']={state:'2027-03-14T09:00:00+00:00',attributes:{}};await card.updateComplete;
+  button(card,'Details').click();await card.updateComplete;
+  const page=card.shadowRoot.querySelector('.modal-content');
+  assert.deepEqual([...page.children].map(e=>e.classList[0]),['family-surface','family-hint','family-disclosure']);
+  assert.ok(page.lastElementChild.classList.contains('family-surface'));
+  const fact=name=>[...page.querySelectorAll('.family-facts .family-fact')].find(f=>f.querySelector('.family-fact-label').textContent===name);
+  assert.equal(fact('Native profile').querySelector('strong').textContent,'Home');assert.equal(fact('Heat recovery').querySelector('strong').textContent,'Heat recovery');
+  assert.match(fact('Filter service').querySelector('strong').textContent,/Mar 14, 2027/);
+  assert.equal(fact('Fan speed setting').getAttribute('aria-label'),'Fan speed setting: 36%. Open details');
+  card.hass.states['sensor.filter'].state='unavailable';card.hass={...card.hass};await card.updateComplete;
+  assert.equal(fact('Filter service').querySelector('strong.family-unavailable').textContent,'Unavailable');card.remove();
+});
+test('the curve editor selects a point with a pill and compares with the family checkbox',async()=>{
+  const{card,calls}=curveFixture();const c=await editor(card);
+  const pills=()=>[...c.shadowRoot.querySelectorAll('.point-strip .family-toggle')];
+  assert.deepEqual(pills().map(p=>[p.textContent.trim(),p.getAttribute('aria-label'),p.getAttribute('aria-pressed')]),[['56% → 30%','Select point 1','true'],['66% → 80%','Select point 2','false']]);
+  pills()[1].click();await c.updateComplete;assert.equal(pills()[1].getAttribute('aria-pressed'),'true');
+  assert.equal(c.shadowRoot.querySelector('input[aria-label="Point input"]').value,'66');
+  const compare=c.shadowRoot.querySelector('.family-check input');assert.equal(c.shadowRoot.querySelector('.line.other'),null);
+  compare.checked=true;compare.dispatchEvent(new Event('change'));await c.updateComplete;assert.ok(c.shadowRoot.querySelector('.line.other'));
+  assert.deepEqual(calls,[]);card.remove();
 });
