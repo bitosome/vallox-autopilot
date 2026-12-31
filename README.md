@@ -30,7 +30,7 @@ name: Ventilation
 - Missing/stale sensor readings use at least the configured home baseline; known high CO₂/humidity demands may still increase speed. Missing sauna state inhibits controller humidity boost.
 - Shared settings, Auto state, timed-boost deadline, override hold and recent command history persist in Home Assistant. Back up HA configuration including `.storage`; ordinary restarts and integration updates preserve them.
 
-The defaults are starting values, **not commissioned airflow rates**. Set the minimums according to your unit's ventilation commissioning and house needs. Units supported: humidity `%`, CO₂ `ppm`, temperature `°C`. Sensors must report within the configurable freshness interval. Available ESPHome entities on a connected API are allowed to retain unchanged readings; disconnected or sleeping devices do not get this exemption. The card names unusable inputs and their reasons.
+The defaults are starting values, **not commissioned airflow rates**. Set the minimums according to your unit's ventilation commissioning and house needs. Units supported: humidity `%`, CO₂ `ppm`, temperature `°C`. Sensors must report within the configurable freshness interval. Available ESPHome entities on a connected API are allowed to retain unchanged readings; disconnected or sleeping devices do not get this exemption. The card names unusable inputs and their reasons: in the fallback notice for a sensor whose own tile turns red, and as a row under it for any other input. Both open the sensor.
 
 ## Entities and settings
 
@@ -46,7 +46,7 @@ Without a custom curve, existing start/full thresholds generate exactly the prev
 
 For automations, `set_response_curve` takes `curve` (`home`, `shower`, `excess`, `co2`), `profile` (`home` or `away`), `points` (objects with input `x` and requested fan-percent `y`), and `expected_revision` from Status attribute `curve_revisions["curve:profile"]` (zero if missing). Status publishes the effective `response_curves`, including global speed bounds. Entity-service permissions apply.
 
-Configure entity mappings in the integration options. Use the card's Settings or number entities for individual values; use the options Tuning form to change interdependent thresholds together. Validation enforces `away ≤ home ≤ boost` and `start < full`. The card resolves entity IDs from the integration, so renaming entities is supported.
+Configure entity mappings in the integration options. Use the card's Settings or number entities for individual values (in Settings, Save appears under a value once you change it, and Enter saves too); use the options Tuning form to change interdependent thresholds together. Validation enforces `away ≤ home ≤ boost` and `start < full`. The card resolves entity IDs from the integration, so renaming entities is supported.
 
 Home mode is shared and persisted across restarts and updates. When using an external occupancy entity, the internal Home mode switch is unavailable. Scenes can control the Home mode switch directly; no helper is needed.
 
