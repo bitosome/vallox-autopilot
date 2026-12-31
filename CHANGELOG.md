@@ -2,12 +2,17 @@
 
 ## 0.11.0 — 2026-12-31
 
-- One tile, one grid, as in Space Hub: every reading, action and page is the same tile with its icon in a round disc on the left, three to a row. Home humidity, shower humidity, CO₂, outside, supply air and extract air fill two rows; Boost, History and Details fill the third.
+- One tile, one grid, as in Space Hub: every reading, action and page is the same tile with its icon in a round disc on the left, three to a row. Home, Shower, CO₂, Outside, Supply air and Extract air fill two rows; Boost, History and Details fill the third.
+- Home and shower humidity are labelled Home and Shower at every width; a screen reader still hears the full names. On a phone, from 1,000 ppm on, the unit of CO₂ stands in its label, so the row keeps its height.
 - The green, amber or red dot of a reading is now the tint of its disc. Screen readers hear the same words as before: In range, Watch, Needs attention.
 - Boost is a tile. While it runs, the disc is lit and the tile counts down the minutes; press it again to end the boost. The exact end time is in its tooltip and in Details. Resume auto stays with the fan setting and shows only while a manual change is held.
 - The fan disc stands on the left of the fan setting. Fan speeds and the post-heater are small readings with their icons under the bar. The disc in the header is lit while the fan runs.
-- Settings: curves, setting groups, single settings and Native controls are rows with an icon on the left. On a wide screen a setting takes one line. Unusable inputs under the fallback notice are rows as well, and controller messages are notices.
-- History: the graph buttons no longer run into each other on a phone.
+- When the unit does not report its fan setting, the main tile shows a red alert disc and no longer glows.
+- Settings: curves, setting groups, single settings and Native controls are rows with an icon on the left. The settings of a page share one tile, and a tap on a name or its icon goes to the field. An error, or the wait for Home Assistant, is shown at the setting it belongs to instead of under the page.
+- Curve editor: points, fields, the Compare box and the buttons have the family look, and the words in the graph no longer grow on a wide screen.
+- History: the period is one choice of three buttons, and the graph buttons fill two rows on a phone.
+- Details: plain rows, with the note under them and Recent decisions last. The filter date and the native states are written in words instead of as raw values.
+- Unusable inputs under the fallback notice are rows with an icon, and controller messages are notices.
 - Needs `@bitosome/ha-card-ui` 2.0.0.
 
 ## 0.10.0 — 2026-12-30
