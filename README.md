@@ -2,7 +2,7 @@
 
 A Home Assistant integration and bundled dashboard card for gradual, configurable ventilation using an existing native **Vallox MV** integration.
 
-![Ventilation controls](docs/card.jpg)
+<img src="docs/card.jpg" alt="Ventilation card: fan setting with fan speeds and heater, six readings, Boost, History and Details" width="440">
 
 ## Install
 
@@ -36,7 +36,9 @@ The defaults are starting values, **not commissioned airflow rates**. Set the mi
 
 One device contains Status, dry-house/shower humidity, CO₂, target speed, native Fan setting, Automation and Home mode switches, Sauna active binary sensor, Boost / Cancel boost / Resume buttons, and number entities for all thresholds/timers/speeds. All users see the same settings. Native entity services allow automations, Companion/Watch and physical-switch integrations without wrapper scripts.
 
-The Settings tab shows compact response-curve summaries for house humidity, shower humidity, shower rise above the house average and CO₂. Select a summary to open its focused editor. The interaction takes inspiration from [FanControl’s graph editor](https://getfancontrol.com/docs/#graph): drag points, tap unused graph space to add a point, and select point chips for precise numeric edits. Comparison with the other occupancy curve is optional. Choose the Home or Away occupancy curve, drag a point in both directions, or use arrow keys / the selected point’s numeric fields. Add point inserts a point on the existing line; Remove point removes the selection. Each curve supports 2–12 ordered points. Speed cannot decrease as humidity/CO₂ increases, and global baseline/maximum speeds remain authoritative. The graph holds its scale during editing; Fit reframes the points. This keeps touch targets stable; numeric fields can move a point anywhere within its allowed input range.
+The card shows the fan setting with the measured fan speeds and the heater, then one grid of tiles: home and shower humidity, CO₂, outside, supply and extract air, and Boost, History and Details. The disc of a humidity or CO₂ tile is green, amber or red by the operating thresholds. A reading opens its sensor in Home Assistant. Boost lights up and counts down while it runs; press it again to end it. The cog opens Settings.
+
+Settings shows compact response-curve summaries for house humidity, shower humidity, shower rise above the house average and CO₂. Select a summary to open its focused editor. The interaction takes inspiration from [FanControl’s graph editor](https://getfancontrol.com/docs/#graph): drag points, tap unused graph space to add a point, and select point chips for precise numeric edits. Comparison with the other occupancy curve is optional. Choose the Home or Away occupancy curve, drag a point in both directions, or use arrow keys / the selected point’s numeric fields. Add point inserts a point on the existing line; Remove point removes the selection. Each curve supports 2–12 ordered points. Speed cannot decrease as humidity/CO₂ increases, and global baseline/maximum speeds remain authoritative. The graph holds its scale during editing; Fit reframes the points. This keeps touch targets stable; numeric fields can move a point anywhere within its allowed input range.
 
 Edits save automatically on release/commit through `vallox_autopilot.set_response_curve`, targeting the card’s Status entity. The backend stores curves and per-curve revisions in its HA-compatible storage, shared by all users and retained across updates/restarts. A stale concurrent edit is rejected; the card retains the draft and offers Reload shared curve or Retry. There is no browser-only authoritative setting and no service call on every drag movement. Cancelling a pointer gesture discards it.
 
@@ -44,13 +46,13 @@ Without a custom curve, existing start/full thresholds generate exactly the prev
 
 For automations, `set_response_curve` takes `curve` (`home`, `shower`, `excess`, `co2`), `profile` (`home` or `away`), `points` (objects with input `x` and requested fan-percent `y`), and `expected_revision` from Status attribute `curve_revisions["curve:profile"]` (zero if missing). Status publishes the effective `response_curves`, including global speed bounds. Entity-service permissions apply.
 
-Configure entity mappings in the integration options. Use the card's Settings tab or number entities for individual values; use the options Tuning form to change interdependent thresholds together. Validation enforces `away ≤ home ≤ boost` and `start < full`. The card resolves entity IDs from the integration, so renaming entities is supported.
+Configure entity mappings in the integration options. Use the card's Settings or number entities for individual values; use the options Tuning form to change interdependent thresholds together. Validation enforces `away ≤ home ≤ boost` and `start < full`. The card resolves entity IDs from the integration, so renaming entities is supported.
 
 Home mode is shared and persisted across restarts and updates. When using an external occupancy entity, the internal Home mode switch is unavailable. Scenes can control the Home mode switch directly; no helper is needed.
 
 Sauna detection uses the highest configured heater-current reading: above 1 A for 5 seconds activates it; all currents below the threshold for 15 minutes release it. These values are configurable. Missing current data makes Sauna active unavailable and inhibits controller humidity boosts. An active sauna survives restart with a fresh cooldown, so thermostat pauses do not prematurely enable humidity boosts.
 
-The History tab embeds Home Assistant’s native history graphs, like the NIBE card. Choose Fan setting (acknowledged native setting, unit operating level and controller target), Fan RPM (supply and extract), Humidity, CO₂ or Temperature, and 6/24/72 hours. Graphs use configured entity mappings, including renamed entities, and HA Recorder history. Missing samples remain gaps. Details records the latest 40 control decisions and interruptions. RAG labels reflect configured operating thresholds, including low-humidity warnings; they do not certify indoor air safety.
+History embeds Home Assistant’s native history graphs, like the NIBE card. Choose Fan setting (acknowledged native setting, unit operating level and controller target), Fan RPM (supply and extract), Humidity, CO₂ or Temperature, and 6/24/72 hours. Graphs use configured entity mappings, including renamed entities, and HA Recorder history. Missing samples remain gaps. Details records the latest 40 control decisions and interruptions. The green, amber and red of the readings reflect configured operating thresholds, including low-humidity warnings; they do not certify indoor air safety.
 
 ## Native Vallox and winter
 
@@ -74,7 +76,7 @@ The control binding must be an enabled native `vallox` fan, and Autopilot output
 
 ## Fan setting, physical speeds and heater
 
-The main percentage is the native fan entity's acknowledged `percentage`, labelled **Fan setting**. It adjusts the two fans together while Vallox retains the commissioned supply/extract balance. It is a common control setting, not RPM, measured airflow or an average of the motors. Off displays zero; unavailable or invalid native readings display a dash. The controller target is kept separate from the acknowledged setting.
+The main percentage is the native fan entity's acknowledged `percentage`, labelled **Fan setting**. It adjusts the two fans together while Vallox retains the commissioned supply/extract balance. It is a common control setting, not RPM, measured airflow or an average of the motors. Off displays zero; unavailable or invalid native readings display `Unavailable`. The controller target is kept separate from the acknowledged setting.
 
 In the integration's entity mappings, optionally select the native **Supply fan speed** and **Extract fan speed** sensors (unit `rpm`) and **Post-heater** binary sensor. Enable those native entities first if they are disabled. The card shows their independent readings beneath the setting. Post-heater Active/Off means the native post-heating output state, not heater configuration or power consumption. Unavailable telemetry is never interpreted as stopped/off and does not affect automatic demand.
 

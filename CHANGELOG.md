@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.0 — 2026-12-31
+
+- One tile, one grid, as in Space Hub: every reading, action and page is the same tile with its icon in a round disc on the left, three to a row. Home humidity, shower humidity, CO₂, outside, supply air and extract air fill two rows; Boost, History and Details fill the third.
+- The green, amber or red dot of a reading is now the tint of its disc. Screen readers hear the same words as before: In range, Watch, Needs attention.
+- Boost is a tile. While it runs, the disc is lit and the tile counts down the minutes; press it again to end the boost. The exact end time is in its tooltip and in Details. Resume auto stays with the fan setting and shows only while a manual change is held.
+- The fan disc stands on the left of the fan setting. Fan speeds and the post-heater are small readings with their icons under the bar. The disc in the header is lit while the fan runs.
+- Settings: curves, setting groups, single settings and Native controls are rows with an icon on the left. On a wide screen a setting takes one line. Unusable inputs under the fallback notice are rows as well, and controller messages are notices.
+- History: the graph buttons no longer run into each other on a phone.
+- Needs `@bitosome/ha-card-ui` 2.0.0.
+
 ## 0.10.0 — 2026-12-30
 
 - Space Hub look: opaque tiles with 16px corners and 8px gaps. While air is moving, the fan disc is filled in the colour of the glow, and the fan bar has the same colour.
