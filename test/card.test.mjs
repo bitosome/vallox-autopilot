@@ -194,6 +194,18 @@ test('settings drafts survive telemetry and Back/X protect unfinished changes', 
   button(card,'Discard changes').click();await card.updateComplete;
   assert.equal(card.shadowRoot.querySelector('dialog'),null);assert.deepEqual(calls,[]);card.remove();
 });
+test('an unfinished number stays in the field, so -5 cannot become 5',async()=>{
+  const{card,calls}=fixture();const input=await settingGroup(card);
+  // A browser reports "-" as an empty value and keeps the sign on screen; writing the value back would erase it.
+  let shown='0';const writes=[];
+  Object.defineProperty(input,'value',{configurable:true,get:()=>shown,set:value=>{writes.push(value);shown=value}});
+  const type=async value=>{shown=value;input.dispatchEvent(new Event('input'));await card.updateComplete};
+  await type('');assert.deepEqual(writes,[]);
+  card.hass={...card.hass};await card.updateComplete;assert.deepEqual(writes,[]);
+  input.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Enter'}));await card.updateComplete;
+  assert.match(card.shadowRoot.textContent,/Enter a value from 10 to 100/);assert.deepEqual(writes,[]);assert.deepEqual(calls,[]);
+  await type('-5');assert.deepEqual(writes,[]);card.remove();
+});
 test('external number changes keep the draft and require explicit reload before overwrite',async()=>{
   const{card,calls}=fixture();const input=await settingGroup(card);typeNumber(input,'35');await card.updateComplete;
   card.hass.states['number.speed'].state='40';card.hass={...card.hass};await card.updateComplete;

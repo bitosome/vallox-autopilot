@@ -9,6 +9,7 @@
 - The fan disc stands on the left of the fan setting. Fan speeds and the post-heater are small readings with their icons under the bar. The disc in the header is lit while the fan runs.
 - When the unit does not report its fan setting, the main tile shows a red alert disc and no longer glows.
 - Settings: curves, setting groups, single settings and Native controls are rows with an icon on the left. The settings of a page share one tile, each on one line with its unit in the field, also on a phone. Save appears under a setting once its value is changed, and Enter saves too. A tap on a name or its icon goes to the field. An error, or the wait for Home Assistant, is shown at the setting it belongs to instead of under the page.
+- A minus sign or a decimal sign typed in a setting no longer disappears. Before, a winter threshold of -5 could only be typed as 5.
 - Home and Away curves are one choice of two. The speeds they can request, and that changes are shared and save automatically, are in the note under the curves.
 - Curve editor: points, fields, the Compare box and the buttons have the family look, and the words in the graph no longer grow on a wide screen.
 - History: the period is one choice of three buttons, and the graph buttons fill two rows on a phone.

@@ -1,4 +1,5 @@
 import { LitElement, html, css, nothing } from "lit";
+import { live } from "lit/directives/live.js";
 import {
   designTokens,
   UI_ICONS,
@@ -717,7 +718,7 @@ export class ValloxAutopilotCard extends LitElement {
                 inputmode="decimal"
                 required
                 aria-label=${label}
-                .value=${draft.value}
+                .value=${live(draft.value)}
                 min=${meta?.min ?? nothing}
                 max=${meta?.max ?? nothing}
                 step=${meta?.step ?? nothing}
