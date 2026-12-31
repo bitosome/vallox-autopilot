@@ -4,6 +4,7 @@ import {
   actionPill,
   navigationRow,
   notice,
+  segmentedControl,
   togglePill,
   formatHassNumber,
   UNAVAILABLE_TEXT,
@@ -195,7 +196,6 @@ export class ResponseCurves extends LitElement {
         min-width: 0;
       }
       .curve-title,
-      .curve-profiles,
       .curve-context,
       .graph-footer {
         display: flex;
@@ -211,10 +211,10 @@ export class ResponseCurves extends LitElement {
         font-size: 12px;
         color: var(--secondary-text-color);
       }
-      .curve-title > span:first-of-type {
+      /* On the face of the panel, which has the inset. */
+      .curve-title > .family-section-title {
         flex: 1;
-        font-size: 14px;
-        font-weight: 600;
+        padding: 0;
         color: var(--primary-text-color);
       }
       .curve-title small {
@@ -229,14 +229,6 @@ export class ResponseCurves extends LitElement {
       /* A quiet pill has no face: its word stands on the right edge. */
       .curve-title .family-action {
         margin-right: -12px;
-      }
-      .curve-profiles {
-        justify-content: flex-start;
-      }
-      .bounds {
-        margin-left: auto;
-        font-size: 12px;
-        color: var(--secondary-text-color);
       }
       .curve-context b {
         color: var(--primary-text-color);
@@ -682,28 +674,24 @@ export class ResponseCurves extends LitElement {
       : UNAVAILABLE_TEXT;
   }
   private profiles() {
-    return html`<div class="curve-profiles" aria-label="Occupancy curve">
-      ${(["home", "away"] as Profile[]).map((profile) =>
-        togglePill({
-          label: profile === "home" ? "Home" : "Away",
-          icon:
-            profile === "home" ? "mdi:home-outline" : "mdi:home-export-outline",
-          ariaLabel: `Edit ${profile} curve`,
-          pressed: this.profile === profile,
-          disabled: this.locked,
-          onClick: () => this.select(this.selected, profile),
-        }),
-      )}<span class="bounds"
-        >${this.settings[`${this.profile}_speed`]}–${this.settings.boost_speed}%
-        fan</span
-      >
-    </div>`;
+    return segmentedControl<Profile>({
+      label: "Occupancy curve",
+      options: [
+        { value: "home", label: "Home", ariaLabel: "Edit home curve" },
+        { value: "away", label: "Away", ariaLabel: "Edit away curve" },
+      ],
+      value: this.profile,
+      disabled: this.locked,
+      onChange: (profile) => this.select(this.selected, profile),
+    });
+  }
+  /** Where the points of the chosen profile can lie. */
+  private bounds() {
+    return `${this.profile === "home" ? "Home" : "Away"} curves request ${this.settings[`${this.profile}_speed`]}–${this.settings.boost_speed}% fan.`;
   }
   private overview() {
     return html`<section class="curve-overview">
-      <div class="curve-title">
-        <span>Response curves</span><span>Shared · Auto-save</span>
-      </div>
+      <h3 class="family-section-title">Response curves</h3>
       ${this.profiles()}
       <div class="curve-list">
         ${Object.entries(definitions).map(([k, d]) => {
@@ -751,8 +739,8 @@ export class ResponseCurves extends LitElement {
         })}
       </div>
       <p class="family-hint">
-        Choose a curve to edit. The highest demand sets the target; ramp and
-        cooldown still apply.
+        ${this.bounds()} The highest demand sets the target; ramp and cooldown
+        still apply. Changes are shared and save automatically.
       </p>
     </section>`;
   }
@@ -791,11 +779,13 @@ export class ResponseCurves extends LitElement {
             >
               <ha-icon aria-hidden="true" icon=${UI_ICONS.back}></ha-icon>
             </button>`
-          : nothing}<span>${this.flowEmbedded
-          ? "Response curve"
-          : d.label}${this.flowEmbedded
-          ? nothing
-          : html`<small>Response curve</small>`}</span>${actionPill({
+          : nothing}
+        <h3 class="family-section-title">
+          ${this.flowEmbedded ? "Response curve" : d.label}${this.flowEmbedded
+            ? nothing
+            : html`<small>Response curve</small>`}
+        </h3>
+        ${actionPill({
           label: "Fit",
           emphasis: "quiet",
           onClick: () => {
@@ -969,7 +959,7 @@ export class ResponseCurves extends LitElement {
               ? "Editing…"
               : "Shared · Saved automatically"}
       </p>
-
+      <p class="family-hint">${this.bounds()}</p>
       ${this.shift
         ? html`<p class="family-hint">
             Editing normal thresholds. Winter currently activates humidity

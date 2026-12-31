@@ -16,6 +16,7 @@ import {
   telemetry,
   disclosure,
   levelMeter,
+  mainReading,
   notice,
   asyncState,
   FamilyFlowController,
@@ -141,6 +142,8 @@ type SettingRequest = {
   entity: string;
   value: number;
   accepted: boolean;
+  /** The keyboard was at the setting when it was saved. */
+  focused: boolean;
   timer?: ReturnType<typeof setTimeout>;
 };
 export class ValloxAutopilotCard extends LitElement {
@@ -265,8 +268,18 @@ export class ValloxAutopilotCard extends LitElement {
   private clearSettingRequest() {
     if (this.settingRequest?.timer) clearTimeout(this.settingRequest.timer);
     if (this.settingRequest) this.flow.notice = "";
+    if (this.settingRequest?.focused) this.refocus(this.settingRequest.key);
     this.settingRequest = undefined;
     this.busy = false;
+  }
+  /** The field is disabled while Home Assistant answers, and Save goes away: the focus returns to the field. */
+  private refocus(key: string) {
+    this.requestUpdate();
+    void this.updateComplete.then(() => {
+      const root = this.renderRoot as ShadowRoot;
+      if (!root.activeElement || root.activeElement.localName === "dialog")
+        root.querySelector<HTMLElement>(`#setting-${key}`)?.focus();
+    });
   }
   private isDirty(draft: NumberDraft) {
     if (draft.value === draft.base) return false;
@@ -362,11 +375,16 @@ export class ValloxAutopilotCard extends LitElement {
       return;
     }
     const generation = this.settingsGeneration;
+    const active = (this.renderRoot as ShadowRoot).activeElement;
     const request: SettingRequest = {
       key,
       entity: meta.entity,
       value: next,
       accepted: false,
+      // Not after a press on Save: a phone would open its keyboard again.
+      focused:
+        active?.id === `setting-${key}` ||
+        !!active?.matches(`.setting-save :focus-visible`),
     };
     this.settingRequest = request;
     this.busy = true;
@@ -671,7 +689,7 @@ export class ValloxAutopilotCard extends LitElement {
       </div>`;
   }
   private settingsGroup(group: SettingGroup) {
-    return html`<section class="family-surface family-group settings-fields">
+    return html`<section class="family-surface family-group">
       ${settingGroups[group].keys.map((key) => {
         const draft = this.numberDrafts[key],
           meta = this.numberMeta(key);
@@ -689,49 +707,55 @@ export class ValloxAutopilotCard extends LitElement {
             label,
             icon: settingIcons[key],
             for: `setting-${key}`,
-            secondary: request?.accepted
-              ? html`<span role="status"
-                  >Waiting for Home Assistant to confirm…</span
-                >`
-              : undefined,
-            control: html`<span class="setting-input-unit"
-                ><input
-                  id=${`setting-${key}`}
-                  class="family-input"
-                  type="number"
-                  inputmode="decimal"
-                  required
-                  aria-label=${label}
-                  .value=${draft.value}
-                  min=${meta?.min ?? nothing}
-                  max=${meta?.max ?? nothing}
-                  step=${meta?.step ?? nothing}
-                  ?disabled=${this.busy ||
-                  !meta?.available ||
-                  meta.entity !== draft.entity}
-                  @input=${(event: Event) => {
-                    draft.value = (event.target as HTMLInputElement).value;
-                    this.settingError = undefined;
-                    this.requestUpdate();
-                  }}
-                  @keydown=${(event: KeyboardEvent) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      void this.saveNumber(key);
-                    }
-                  }}
-                /><small>${meta?.unit ?? ""}</small></span
-              >
-              ${actionPill({
-                label: "Save",
-                icon: "mdi:content-save-outline",
-                ariaLabel: `Save ${label}`,
-                disabled: this.busy || !dirty || !meta?.available || conflict,
-                pending: !!request,
-                pendingLabel: "Saving…",
-                onClick: () => this.saveNumber(key),
-              })}`,
+            control: html`<span
+              class="family-unit-field"
+              style=${`--unit-length:${meta?.unit.length ?? 0}`}
+              ><input
+                id=${`setting-${key}`}
+                class="family-input"
+                type="number"
+                inputmode="decimal"
+                required
+                aria-label=${label}
+                .value=${draft.value}
+                min=${meta?.min ?? nothing}
+                max=${meta?.max ?? nothing}
+                step=${meta?.step ?? nothing}
+                ?disabled=${this.busy ||
+                !meta?.available ||
+                meta.entity !== draft.entity}
+                @input=${(event: Event) => {
+                  draft.value = (event.target as HTMLInputElement).value;
+                  this.settingError = undefined;
+                  this.requestUpdate();
+                }}
+                @keydown=${(event: KeyboardEvent) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void this.saveNumber(key);
+                  }
+                }}
+              /><span>${meta?.unit ?? ""}</span></span
+            >`,
           })}
+          ${dirty || request
+            ? html`<div class="setting-save">
+                <p class="family-hint" role="status">
+                  ${request?.accepted
+                    ? "Waiting for Home Assistant to confirm…"
+                    : "Not saved yet."}
+                </p>
+                ${actionPill({
+                  label: "Save",
+                  primary: true,
+                  ariaLabel: `Save ${label}`,
+                  disabled: this.busy || !meta?.available || conflict,
+                  pending: !!request,
+                  pendingLabel: "Saving…",
+                  onClick: () => this.saveNumber(key),
+                })}
+              </div>`
+            : nothing}
           ${!meta?.available
             ? notice({
                 message: "This setting is unavailable.",
@@ -801,6 +825,60 @@ export class ValloxAutopilotCard extends LitElement {
         entity: b.extract_entity,
       })}
     </div>`;
+  }
+  /**
+   * Auto runs without some of its inputs. A sensor whose own tile is red is named here with the
+   * reason, and its tile opens it; an input without a tile is a row that opens it.
+   */
+  private fallback() {
+    const a = this.attrs,
+      b = a.bindings ?? {};
+    const tiles: [string | undefined, unknown][] = [
+      [b.shower_humidity_entity, a.shower_humidity],
+      [b.co2_entity, a.co2],
+      [b.outdoor_entity, a.outdoor_temperature],
+    ];
+    const named: any[] = [],
+      rows: any[] = [];
+    for (const issue of a.input_issues ?? [])
+      (tiles.some(
+        ([entity, reading]) =>
+          entity === issue.entity_id && typeof reading !== "number",
+      )
+        ? named
+        : rows
+      ).push(issue);
+    // Minutes without an update change with every refresh: they are not announced again each time.
+    return html`${notice({
+      title: `Sensor fallback · minimum ${a.settings?.home_speed ?? 30}%`,
+      message:
+        "Some inputs cannot be used. Auto keeps at least the Home airflow; higher valid demands still apply.",
+      tone: "warning",
+      body: named.length
+        ? html`<div aria-live="off">
+            ${named.map(
+              (issue) => html`<div>${issue.name}: ${issue.reason}</div>`,
+            )}
+          </div>`
+        : undefined,
+    })}${rows.length
+      ? html`<div
+          class="input-issues"
+          role="group"
+          aria-label="Unusable inputs"
+        >
+          ${rows.map((issue) =>
+            navigationRow({
+              label: issue.name,
+              secondary: issue.reason,
+              icon: "mdi:alert-circle-outline",
+              tone: "warning",
+              hasPopup: false,
+              onClick: () => this.more(issue.entity_id),
+            }),
+          )}
+        </div>`
+      : nothing}`;
   }
   /** Lit with the time left while it runs; pressing it then ends the boost. */
   private boostTile(boost: boolean) {
@@ -1007,20 +1085,12 @@ export class ValloxAutopilotCard extends LitElement {
                     setting === null ? "mdi:alert-circle-outline" : "mdi:fan",
                   )}</span
                 >
-                <div class="speed-values">
-                  <span class="speed-caption" aria-live="polite"
-                    >Fan setting</span
-                  ><span class="speed-reading"
-                    ><strong
-                      class=${setting === null
-                        ? "missing family-unavailable"
-                        : ""}
-                      >${setting === null
-                        ? UNAVAILABLE_TEXT
-                        : value(this.hass, setting)}</strong
-                    >${setting === null ? nothing : html`<span>%</span>`}</span
-                  >
-                </div>
+                ${mainReading({
+                  label: "Fan setting",
+                  value:
+                    setting === null ? undefined : value(this.hass, setting),
+                  unit: "%",
+                })}
               </div>
               ${levelMeter({
                 value: setting,
@@ -1062,32 +1132,7 @@ export class ValloxAutopilotCard extends LitElement {
                   icon: "mdi:heat-wave",
                 })
             : nothing}
-          ${a.degraded
-            ? html`${notice({
-                title: `Sensor fallback · minimum ${a.settings?.home_speed ?? 30}%`,
-                message:
-                  "Some inputs cannot be used. Auto keeps at least the Home airflow; higher valid demands still apply.",
-                tone: "warning",
-              })}${(a.input_issues ?? []).length
-                ? html`<!-- Outside the status notice: stale-input minutes change every refresh. -->
-                    <div
-                      class="input-issues"
-                      role="group"
-                      aria-label="Unusable inputs"
-                    >
-                      ${(a.input_issues ?? []).map((issue: any) =>
-                        navigationRow({
-                          label: issue.name,
-                          secondary: issue.reason,
-                          icon: "mdi:alert-circle-outline",
-                          tone: "warning",
-                          hasPopup: false,
-                          onClick: () => this.more(issue.entity_id),
-                        }),
-                      )}
-                    </div>`
-                : nothing}`
-            : nothing}
+          ${a.degraded ? this.fallback() : nothing}
           ${a.notice
             ? notice({ message: a.notice, icon: "mdi:information-outline" })
             : nothing}

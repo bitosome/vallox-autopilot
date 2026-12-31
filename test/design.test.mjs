@@ -22,6 +22,6 @@ test('card CSS uses the shared semantic aliases instead of private status colour
   for (const sheet of ['familyStyles', 'controlStyles', 'fieldStyles', 'tileStyles']) assert.match(styles, new RegExp(`${sheet},`));
   // Tiles, discs and their tints come from the library.
   assert.doesNotMatch(styles, /\.dot\b|\.metric\b|\.family-metric|\.family-tile-grid|grid-template-columns/);
-  // So do the lit face, groups, facts, hints and the disclosure.
-  assert.doesNotMatch(styles, /\.on \{|\.data-row|\.hint|\.group\b|\.family-disclosure|--family-telemetry-on|\.family-unavailable/);
+  // So do the lit face, the main reading, a field's unit, groups, facts, hints and the disclosure.
+  assert.doesNotMatch(styles, /\.on \{|\.data-row|\.hint|\.group\b|\.family-disclosure|--family-telemetry-on|\.family-unavailable|\.speed-|setting-input|font-size: (18|38)px/);
 });

@@ -85,9 +85,6 @@ export const styles = [
       gap: var(--tile-gap);
       min-width: 0;
     }
-    .family-dialog-body {
-      container-type: inline-size;
-    }
     /* The shape of every tile, larger: disc, label, value. */
     .hero {
       /* The fan, its bar and the glow are one colour. */
@@ -101,39 +98,6 @@ export const styles = [
       align-items: center;
       gap: 12px;
       min-width: 0;
-    }
-    .speed-values {
-      display: grid;
-      gap: 2px;
-      min-width: 0;
-    }
-    .speed-reading {
-      display: flex;
-      align-items: baseline;
-      gap: 3px;
-    }
-    .speed-reading strong {
-      font-size: 38px;
-      font-weight: 600;
-      line-height: 1.05;
-      letter-spacing: -0.02em;
-      font-variant-numeric: tabular-nums;
-    }
-    /* A missing reading is said at a calm size, without the look of a number. */
-    .speed-reading strong.missing {
-      font-size: 18px;
-      font-weight: 400;
-      line-height: 1.4;
-      letter-spacing: normal;
-    }
-    .speed-reading > span {
-      font-size: 18px;
-      color: var(--secondary-text-color);
-    }
-    .speed-caption {
-      font-size: 12px;
-      line-height: 1.3;
-      color: var(--secondary-text-color);
     }
     .hero-actions {
       display: grid;
@@ -155,11 +119,16 @@ export const styles = [
       display: grid;
       gap: var(--tile-gap);
     }
-    /* From 1,000 on, the unit is in the short label of the tile. */
-    @container family-device-tile (max-width: 135px) {
-      .long-value .family-device-value small {
+    /* From 1,000 on, the unit is in the short label of the tile. The number needs this a little
+       longer than other tiles need their short label. */
+    @container family-device-tile (max-width: 140px) {
+      .long-value .family-device-value small,
+      .long-value .family-device-name.full {
         position: absolute;
         clip-path: inset(50%);
+      }
+      .long-value .family-device-name.short {
+        display: -webkit-box;
       }
     }
     .setting-field {
@@ -167,25 +136,24 @@ export const styles = [
       gap: 8px;
       min-width: 0;
     }
-    /* On a phone the field is under the name: the next setting then keeps more distance. */
-    @container (max-width: 400px) {
-      .settings-fields {
-        gap: 16px;
-      }
+    /* One width, for a value such as 1200 ppm, so the fields of a page line up. */
+    .setting-field .family-unit-field {
+      width: 96px;
     }
-    .setting-input-unit {
+    /* Under a changed value: the field above it stays where it is. */
+    .setting-save {
       display: flex;
       align-items: center;
-      gap: 8px;
+      justify-content: space-between;
+      gap: 12px;
     }
-    .setting-input-unit input {
-      width: 76px;
+    .setting-save > .family-hint {
+      padding: 0;
     }
-    .setting-input-unit small {
-      /* As wide as "%/min", so the fields of a page line up. */
-      min-width: 38px;
-      font-size: 12px;
-      color: var(--secondary-text-color);
+    .setting-save > .family-action {
+      flex: none;
+      min-width: 96px;
+      justify-content: center;
     }
     .event {
       display: flex;
