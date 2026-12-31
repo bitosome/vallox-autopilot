@@ -1,5 +1,5 @@
 import { LitElement, html, css, nothing } from "lit";
-import { asyncState, togglePill } from "@bitosome/ha-card-ui";
+import { asyncState, segmentedControl, togglePill } from "@bitosome/ha-card-ui";
 import { styles } from "./styles";
 
 type HistoryCard = HTMLElement & { hass?: any };
@@ -32,41 +32,18 @@ export class VentilationHistory extends LitElement {
         display: block;
         min-width: 0;
       }
-      .history-tools {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-bottom: 12px;
+      section {
+        display: grid;
+        gap: var(--tile-gap);
+        min-width: 0;
       }
-      .history-tools button {
-        flex: 1 1 auto;
-        white-space: nowrap;
-        font-size: 12px;
-        padding: 8px;
-      }
-      .history-heading {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        margin-bottom: 12px;
-      }
-      .history-heading select {
-        font-size: 16px;
-        min-height: 44px;
-        border: 0;
-        border-radius: 12px;
-        padding: 8px;
-        background: var(--family-surface);
+      .chart:empty {
+        display: none;
       }
       .chart {
         min-width: 0;
         --ha-card-border-width: 0;
         --ha-card-box-shadow: none;
-      }
-      .hint,
-      .family-notice,
-      .family-async-state {
-        margin-top: 12px;
       }
     `,
   ];
@@ -149,22 +126,16 @@ export class VentilationHistory extends LitElement {
   }
   protected render() {
     return html`<section aria-label="Ventilation history">
-      <div class="history-heading">
-        <select
-          aria-label="History period"
-          .value=${String(this.hours)}
-          @change=${(e: Event) =>
-            (this.hours = Number((e.target as HTMLSelectElement).value))}
-        >
-          ${[6, 24, 72].map(
-            (h) =>
-              html`<option value=${h} ?selected=${this.hours === h}>
-                ${h} hours
-              </option>`,
-          )}
-        </select>
-      </div>
-      <div class="history-tools">
+      ${segmentedControl({
+        label: "History period",
+        options: [6, 24, 72].map((value) => ({
+          value,
+          label: `${value} hours`,
+        })),
+        value: this.hours,
+        onChange: (hours) => (this.hours = hours),
+      })}
+      <div class="family-tile-grid" role="group" aria-label="Graph">
         ${[
           ["speed", "Setting %"],
           ["rpm", "Fan RPM"],
@@ -191,7 +162,7 @@ export class VentilationHistory extends LitElement {
                 onRetry: () => this.load(this.series()),
               })
             : nothing}
-      <p class="hint">
+      <p class="family-hint">
         Recorded by Home Assistant. Gaps indicate missing
         readings.${this.selected === "speed"
           ? " Fan setting is the native requested percentage. Controller target is demand; unit operating level is a separate native reading."

@@ -6,6 +6,7 @@ import {
   dialogStyles,
   componentStyles,
   controlStyles,
+  fieldStyles,
   tileStyles,
   glowStyles,
 } from "@bitosome/ha-card-ui";
@@ -16,6 +17,7 @@ export const styles = [
   dialogStyles,
   componentStyles,
   controlStyles,
+  fieldStyles,
   tileStyles,
   glowStyles,
   css`
@@ -53,13 +55,7 @@ export const styles = [
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
-    button:disabled {
-      opacity: 0.45;
-      cursor: default;
-    }
-    button:focus-visible,
-    summary:focus-visible,
-    input:focus-visible {
+    button:focus-visible {
       outline: 3px solid var(--primary-color);
       outline-offset: 3px;
     }
@@ -92,25 +88,13 @@ export const styles = [
     .family-dialog-body {
       container-type: inline-size;
     }
-    /* A tile that cannot act fades inside its face: a see-through face would show a glow. */
-    .family-device-face:disabled {
-      opacity: 1;
-    }
-    .family-device-face:disabled > .family-device-tile {
-      opacity: 0.45;
-    }
     /* The shape of every tile, larger: disc, label, value. */
     .hero {
       /* The fan, its bar and the glow are one colour. */
       --family-level-color: var(--family-active);
-      --family-telemetry-on: var(--family-heat-text);
       display: grid;
       gap: 12px;
       padding: 12px;
-    }
-    .hero.on {
-      --secondary-text-color: var(--family-muted-active);
-      background: var(--tile-face-active);
     }
     .hero-reading {
       display: flex;
@@ -129,18 +113,21 @@ export const styles = [
       gap: 3px;
     }
     .speed-reading strong {
-      font-size: 40px;
+      font-size: 38px;
       font-weight: 600;
-      line-height: 1;
+      line-height: 1.05;
       letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
     }
+    /* A missing reading is said at a calm size, without the look of a number. */
     .speed-reading strong.missing {
-      font-size: 24px;
-      line-height: 1.25;
+      font-size: 18px;
+      font-weight: 400;
+      line-height: 1.4;
+      letter-spacing: normal;
     }
     .speed-reading > span {
-      font-size: 19px;
+      font-size: 18px;
       color: var(--secondary-text-color);
     }
     .speed-caption {
@@ -151,41 +138,10 @@ export const styles = [
     .hero-actions {
       display: grid;
     }
-    /* The word must stay whole in a third of a phone. */
-    .hero .family-telemetry-value.family-unavailable {
-      font-size: 11px;
-      font-weight: 400;
-    }
-    @container (max-width: 340px) {
-      .hero .family-telemetry-value.family-unavailable {
-        font-size: 10px;
-      }
-    }
-    /* Decorative flow uses the native MDI fan; it never indicates automation ownership. It is
-       filled and turns only with a valid operating reading and, when mapped, measured RPM. The
-       glow is separate: it shows that automation or a boost is on. */
+    /* The fan turns only with a valid operating reading and, when mapped, measured RPM; it never
+       says who is in control. The glow does that: automation or a boost is on. */
     .airflow {
-      display: grid;
-      place-items: center;
-      width: 56px;
-      height: 56px;
       flex: none;
-      border-radius: 50%;
-      background: var(--disc-rest);
-      color: var(--secondary-text-color);
-      pointer-events: none;
-      transition:
-        background-color 0.16s ease,
-        color 0.16s ease;
-    }
-    .airflow.flowing {
-      background: var(--family-active);
-      color: var(--icon-on-fill);
-    }
-    .airflow ha-icon {
-      width: 36px;
-      height: 36px;
-      --mdc-icon-size: 36px;
     }
     .airflow.flowing ha-icon {
       animation: airflow-spin var(--airflow-duration, 8s) linear infinite;
@@ -199,55 +155,23 @@ export const styles = [
       display: grid;
       gap: var(--tile-gap);
     }
-    .data-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      min-height: 44px;
-      gap: 12px;
-      font-size: 12px;
-      background: transparent;
-      text-align: left;
-      padding: 7px 0;
-      border-bottom: 1px solid
-        color-mix(in srgb, var(--primary-text-color) 7%, transparent);
-    }
-    .data-row:last-child {
-      border-bottom: 0;
-    }
-    .data-row span {
-      color: var(--family-muted);
-    }
-    .data-row b {
-      text-align: right;
-      font-weight: 550;
-      overflow-wrap: anywhere;
-      max-width: 62%;
-    }
-    .hint {
-      font-size: 12px;
-      color: var(--family-muted);
-      line-height: 1.6;
-      margin: 0;
-    }
-    .group {
-      padding: 8px 12px;
-    }
-    /* A native button has a padding of its own; the disc lines up with the rows above. */
-    .family-disclosure-toggle {
-      padding: 0;
-    }
-    .settings-fields {
-      display: grid;
-      gap: var(--tile-gap);
-      min-width: 0;
+    /* From 1,000 on, the unit is in the short label of the tile. */
+    @container family-device-tile (max-width: 135px) {
+      .long-value .family-device-value small {
+        position: absolute;
+        clip-path: inset(50%);
+      }
     }
     .setting-field {
       display: grid;
-      gap: 12px;
-      padding: 10px 12px;
+      gap: 8px;
       min-width: 0;
+    }
+    /* On a phone the field is under the name: the next setting then keeps more distance. */
+    @container (max-width: 400px) {
+      .settings-fields {
+        gap: 16px;
+      }
     }
     .setting-input-unit {
       display: flex;
@@ -256,12 +180,6 @@ export const styles = [
     }
     .setting-input-unit input {
       width: 76px;
-      min-height: 44px;
-      font-size: 16px;
-      border: 1px solid var(--divider-color, #0002);
-      border-radius: 10px;
-      padding: 8px 10px;
-      background: var(--family-surface);
     }
     .setting-input-unit small {
       /* As wide as "%/min", so the fields of a page line up. */
@@ -272,7 +190,7 @@ export const styles = [
     .event {
       display: flex;
       gap: 12px;
-      padding: 12px 0;
+      padding: 8px 0;
       font-size: 12px;
       border-top: 1px solid var(--divider-color, #0001);
       line-height: 1.5;

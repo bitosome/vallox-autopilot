@@ -1,6 +1,7 @@
 import { LitElement, html, svg, css, nothing, type PropertyValues } from "lit";
 import {
   UI_ICONS,
+  actionPill,
   navigationRow,
   notice,
   togglePill,
@@ -188,49 +189,68 @@ export class ResponseCurves extends LitElement {
       :host {
         display: block;
       }
-      .curve-panel {
-        padding: 16px;
+      .curve-overview {
+        display: grid;
+        gap: var(--tile-gap);
+        min-width: 0;
       }
       .curve-title,
-      .curve-tools,
-      .curve-profiles {
+      .curve-profiles,
+      .curve-context,
+      .graph-footer {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
+        min-width: 0;
       }
-      .curve-title {
-        font-size: 14px;
-        font-weight: 650;
-        margin-bottom: 12px;
-      }
-      .curve-tabs {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-        margin-bottom: 12px;
-      }
-      .curve-tabs button {
-        flex: 1 1 auto;
-        padding: 6px 10px;
-        min-height: 44px;
+      .curve-title,
+      .curve-context,
+      .graph-footer {
         font-size: 12px;
+        color: var(--secondary-text-color);
+      }
+      .curve-title > span:first-of-type {
+        flex: 1;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--primary-text-color);
+      }
+      .curve-title small {
+        display: block;
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--secondary-text-color);
+      }
+      .curve-title .family-icon-button {
+        margin-left: -8px;
+      }
+      /* A quiet pill has no face: its word stands on the right edge. */
+      .curve-title .family-action {
+        margin-right: -12px;
       }
       .curve-profiles {
         justify-content: flex-start;
-        flex-wrap: wrap;
-      }
-      .curve-profiles button {
-        min-width: 72px;
       }
       .bounds {
-        font-size: 11px;
-        color: var(--family-muted);
         margin-left: auto;
+        font-size: 12px;
+        color: var(--secondary-text-color);
+      }
+      .curve-context b {
+        color: var(--primary-text-color);
+      }
+      .curve-context b.family-unavailable {
+        color: var(--family-unavailable);
+      }
+      .curve-list {
+        display: grid;
+        gap: var(--tile-gap);
       }
       .graph {
+        container-type: inline-size;
         position: relative;
-        margin: 12px 0 8px;
         user-select: none;
         -webkit-user-select: none;
       }
@@ -242,12 +262,22 @@ export class ResponseCurves extends LitElement {
       }
       .graph text {
         font-family: var(--family-font);
-        font-size: 11px;
+        font-size: 12px;
         fill: var(--family-muted);
+      }
+      /* The drawing grows with the dialog; its words and lines stay as they are. */
+      .graph :is(line, polyline) {
+        vector-effect: non-scaling-stroke;
+      }
+      @container (min-width: 480px) {
+        .graph text {
+          font-size: 7px;
+        }
       }
       .grid {
         stroke: var(--divider-color, #8883);
         stroke-width: 1;
+        opacity: 0.5;
       }
       .line {
         fill: none;
@@ -284,6 +314,10 @@ export class ResponseCurves extends LitElement {
       .point:active {
         cursor: grabbing;
       }
+      .point:disabled {
+        cursor: default;
+        opacity: 0.45;
+      }
       .point::before {
         content: "";
         width: 12px;
@@ -303,72 +337,30 @@ export class ResponseCurves extends LitElement {
       .point:focus-visible {
         outline-offset: -3px;
       }
+      .point-strip {
+        display: flex;
+        gap: 6px;
+        /* Room for the focus ring, which a scrolling row would cut. */
+        margin: -6px;
+        padding: 6px;
+        overflow-x: auto;
+      }
+      .point-strip button {
+        flex-shrink: 0;
+        font-variant-numeric: tabular-nums;
+      }
       .point-fields {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-        margin: 12px 0;
-      }
-      .point-fields label {
-        display: grid;
-        gap: 6px;
-        font-size: 12px;
-        color: var(--family-muted);
-      }
-      .point-fields input {
-        width: 100%;
-        min-width: 0;
-        min-height: 44px;
-        padding: 8px 10px;
-        border-radius: 10px;
-        border: 1px solid var(--divider-color, #8883);
-        background: var(--family-surface);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
       }
       .curve-tools {
+        display: flex;
         flex-wrap: wrap;
-        margin-top: 8px;
+        gap: 8px;
       }
-      .curve-tools .family-action {
-        font-size: 12px;
-        padding: 8px 10px;
-      }
-      .save-state {
-        font-size: 11px;
-        color: var(--family-muted);
-        margin: 10px 0 0;
-      }
-      .hint {
-        margin-top: 8px;
-        font-size: 11px;
-      }
-      .live {
-        font-size: 12px;
-        color: var(--family-muted);
-      }
-      .curve-panel .family-notice {
-        margin-top: 12px;
-      }
-      .curve-overview {
-        min-width: 0;
-      }
-      .curve-title > span {
-        flex: 1;
-      }
-      .curve-title small {
-        display: block;
-        font-size: 11px;
-        font-weight: 400;
-        color: var(--family-muted);
-        margin-top: 4px;
-      }
-      .curve-title .save-state {
-        flex: none;
-        margin: 0;
-      }
-      .curve-list {
-        display: grid;
-        gap: var(--tile-gap);
-        margin-top: 12px;
+      .curve-tools > * {
+        flex: 1 1 138px;
       }
       .spark {
         display: block;
@@ -381,99 +373,6 @@ export class ResponseCurves extends LitElement {
         stroke-width: 2;
         fill: none;
         stroke-linejoin: round;
-      }
-      .curve-panel {
-        padding: 12px;
-      }
-      .curve-title {
-        margin-bottom: 8px;
-      }
-      .curve-title .icon-button {
-        margin-left: -8px;
-      }
-      .fit {
-        font-size: 11px;
-        min-height: 44px;
-      }
-      .curve-context {
-        display: flex;
-        justify-content: space-between;
-        gap: 8px;
-        margin-top: 14px;
-        font-size: 11px;
-        color: var(--family-muted);
-      }
-      .curve-context b {
-        color: var(--primary-text-color);
-      }
-      .curve-context b.family-unavailable {
-        color: var(--family-unavailable);
-      }
-      .graph {
-        margin: 4px 0 8px;
-      }
-      .graph-footer {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        justify-content: space-between;
-        font-size: 12px;
-        color: var(--family-muted);
-      }
-      .graph-footer label {
-        display: flex;
-        align-items: center;
-        min-height: 44px;
-        gap: 4px;
-      }
-      .graph-footer > span {
-        align-self: center;
-      }
-      .point-strip {
-        display: flex;
-        gap: 6px;
-        overflow-x: auto;
-        padding: 6px 0 12px;
-        margin-top: 4px;
-      }
-      .point-strip button {
-        flex-shrink: 0;
-        display: grid;
-        gap: 2px;
-        font-size: 12px;
-        min-width: 66px;
-        padding: 6px 10px;
-        border-radius: 12px;
-      }
-      .point-strip span {
-        font-size: 11px;
-        color: var(--family-muted-active);
-      }
-      .point-fields {
-        gap: 8px;
-        margin: 8px 0;
-      }
-      .point-fields input {
-        font-size: 16px;
-      }
-      .curve-tools {
-        padding-top: 4px;
-      }
-      .live {
-        font-size: 11px;
-      }
-      .curve-profiles .family-action {
-        font-size: 12px;
-        gap: 6px;
-        padding: 8px 12px;
-      }
-      .curve-profiles ha-icon {
-        width: 16px;
-        height: 16px;
-        --mdc-icon-size: 16px;
-      }
-      .graph .grid {
-        opacity: 0.5;
       }
     `,
   ];
@@ -803,8 +702,7 @@ export class ResponseCurves extends LitElement {
   private overview() {
     return html`<section class="curve-overview">
       <div class="curve-title">
-        <span>Response curves</span
-        ><span class="save-state">Shared · Auto-save</span>
+        <span>Response curves</span><span>Shared · Auto-save</span>
       </div>
       ${this.profiles()}
       <div class="curve-list">
@@ -832,7 +730,7 @@ export class ResponseCurves extends LitElement {
               ${paused
                 ? "Paused for sauna"
                 : points.length && typeof reading === "number"
-                  ? `${Math.round(this.response(points, reading + shift))}% curve request`
+                  ? `requests ${Math.round(this.response(points, reading + shift))}%`
                   : "No response"}`,
             trailing: html`<svg
               class="spark"
@@ -852,7 +750,7 @@ export class ResponseCurves extends LitElement {
           });
         })}
       </div>
-      <p class="hint">
+      <p class="family-hint">
         Choose a curve to edit. The highest demand sets the target; ramp and
         cooldown still apply.
       </p>
@@ -863,8 +761,8 @@ export class ResponseCurves extends LitElement {
       p = this.points;
     if (!this.editing) return this.overview();
     if (p.length < 2)
-      return html`<section class="surface family-surface curve-panel">
-        <p class="hint">
+      return html`<section class="family-surface family-group curve-panel">
+        <p class="family-hint">
           Update the Vallox Autopilot integration to enable the point editor.
         </p>
       </section>`;
@@ -883,29 +781,28 @@ export class ResponseCurves extends LitElement {
         : UNAVAILABLE_TEXT;
     const selected = p[this.pointIndex],
       b = this.limits(this.pointIndex);
-    return html`<section class="surface family-surface curve-panel">
+    return html`<section class="family-surface family-group curve-panel">
       <div class="curve-title">
         ${!this.flowEmbedded
           ? html`<button
-              class="icon-button family-icon-button"
+              class="family-icon-button"
               aria-label="Back to response curves"
               @click=${this.back}
             >
               <ha-icon aria-hidden="true" icon=${UI_ICONS.back}></ha-icon>
             </button>`
-          : nothing}<span
-          >${this.flowEmbedded ? "Response curve" : d.label}${this.flowEmbedded
-            ? nothing
-            : html`<small>Response curve</small>`}</span
-        ><button
-          class="family-action quiet fit"
-          @click=${() => {
+          : nothing}<span>${this.flowEmbedded
+          ? "Response curve"
+          : d.label}${this.flowEmbedded
+          ? nothing
+          : html`<small>Response curve</small>`}</span>${actionPill({
+          label: "Fit",
+          emphasis: "quiet",
+          onClick: () => {
             this.viewport = null;
             this.requestUpdate();
-          }}
-        >
-          Fit
-        </button>
+          },
+        })}
       </div>
       ${this.profiles()}
       <div class="curve-context">
@@ -971,35 +868,37 @@ export class ResponseCurves extends LitElement {
         )}
       </div>
       <div class="graph-footer">
-        <span>Drag a point · Tap the graph to add</span
-        ><label
+        <span>Drag a point · Tap to add one</span
+        ><label class="family-check"
           ><input
             type="checkbox"
             .checked=${this.compare}
             @change=${(e: Event) =>
               (this.compare = (e.target as HTMLInputElement).checked)}
-          />Compare ${this.profile === "home" ? "Away" : "Home"}</label
+          /><span
+            >Compare ${this.profile === "home" ? "Away" : "Home"}</span
+          ></label
         >
       </div>
-      <div class="point-strip" aria-label="Select point">
-        ${p.map(
-          (point, i) =>
-            html`<button
-              class="family-action family-toggle"
-              aria-label=${`Select point ${i + 1}`}
-              aria-pressed=${this.pointIndex === i}
-              @click=${() => (this.pointIndex = i)}
-            >
-              ${point.x}${d.unit === "%" ? "%" : ""}<span
-                >→ ${Math.round(point.y)}%</span
-              >
-            </button>`,
+      <div class="point-strip" role="group" aria-label="Select point">
+        ${p.map((point, i) =>
+          togglePill({
+            label: `${point.x}${d.unit === "%" ? "%" : ""} → ${Math.round(point.y)}%`,
+            ariaLabel: `Select point ${i + 1}`,
+            pressed: this.pointIndex === i,
+            onClick: () => (this.pointIndex = i),
+          }),
         )}
       </div>
-      <div class="live">Selected point ${this.pointIndex + 1}</div>
-      <div class="point-fields">
-        <label
-          >${d.label} · ${d.unit}<input
+      <div
+        class="point-fields"
+        role="group"
+        aria-label=${`Point ${this.pointIndex + 1}`}
+      >
+        <label class="family-field"
+          ><span>${d.label}, ${d.unit}</span
+          ><input
+            class="family-input"
             type="number"
             aria-label="Point input"
             .value=${String(selected.x)}
@@ -1010,8 +909,10 @@ export class ResponseCurves extends LitElement {
             @focus=${() => this.begin()}
             @blur=${() => this.commit()}
             @change=${(e: Event) => this.editField(e, "x")} /></label
-        ><label
-          >Fan speed · %<input
+        ><label class="family-field"
+          ><span>Fan speed, %</span
+          ><input
+            class="family-input"
             type="number"
             aria-label="Point fan speed"
             .value=${String(Math.round(selected.y * 10) / 10)}
@@ -1025,20 +926,17 @@ export class ResponseCurves extends LitElement {
         /></label>
       </div>
       <div class="curve-tools">
-        <button
-          class="pill family-action"
-          ?disabled=${this.locked || p.length >= 12}
-          @click=${this.add}
-        >
-          <ha-icon aria-hidden="true" icon=${UI_ICONS.add}></ha-icon>Add point</button
-        ><button
-          class="pill family-action"
-          ?disabled=${this.locked || p.length <= 2}
-          @click=${this.removePoint}
-        >
-          <ha-icon aria-hidden="true" icon=${UI_ICONS.remove}></ha-icon>Remove
-          point
-        </button>
+        ${actionPill({
+          label: "Add point",
+          icon: UI_ICONS.add,
+          disabled: this.locked || p.length >= 12,
+          onClick: () => this.add(),
+        })}${actionPill({
+          label: "Remove point",
+          icon: UI_ICONS.remove,
+          disabled: this.locked || p.length <= 2,
+          onClick: () => this.removePoint(),
+        })}
       </div>
       ${this.error
         ? notice({
@@ -1062,7 +960,7 @@ export class ResponseCurves extends LitElement {
             ],
           })
         : nothing}
-      <p class="save-state" role="status">
+      <p class="family-hint" role="status">
         ${this.saving || this.pendingRevision !== null
           ? "Saving…"
           : this.error
@@ -1073,13 +971,13 @@ export class ResponseCurves extends LitElement {
       </p>
 
       ${this.shift
-        ? html`<p class="hint">
+        ? html`<p class="family-hint">
             Editing normal thresholds. Winter currently activates humidity
             points ${this.shift} points earlier.
           </p>`
         : nothing}
       ${this.inhibited && this.selected !== "co2"
-        ? html`<p class="hint">
+        ? html`<p class="family-hint">
             Humidity response is currently paused by sauna monitoring.
           </p>`
         : nothing}

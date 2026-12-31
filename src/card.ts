@@ -7,9 +7,12 @@ import {
   tileGlow,
   GLOW_COLORS,
   actionPill,
-  deviceTile,
+  actionTile,
   metricTile,
+  navigationTile,
   navigationRow,
+  controlRow,
+  factRow,
   telemetry,
   disclosure,
   levelMeter,
@@ -22,6 +25,8 @@ import {
   formatHassTime,
   formatHassDate,
   formatHassDateTime,
+  humanizeState,
+  isEntityUnavailable,
   UNAVAILABLE_TEXT,
   NOT_CONFIGURED_TEXT,
   type FormatHass,
@@ -129,6 +134,8 @@ type DialogPage =
   | "curve"
   | `group:${SettingGroup}`;
 type NumberDraft = { entity: string; base: string; value: string };
+/** What went wrong with one setting: shown under it, and gone with its page. */
+type SettingError = { key: string; message: string };
 type SettingRequest = {
   key: string;
   entity: string;
@@ -144,12 +151,14 @@ export class ValloxAutopilotCard extends LitElement {
     busy: { state: true },
     pendingAction: { state: true },
     decisionsOpen: { state: true },
+    settingError: { state: true },
   };
   hass?: Hass;
   config?: { entity: string; name?: string };
   private curveTitle = "Response curve";
   private numberDrafts: Record<string, NumberDraft> = {};
   private settingRequest?: SettingRequest;
+  settingError?: SettingError;
   private settingsGeneration = 0;
   private flow = new FamilyFlowController<DialogPage>(this, {
     guard: () => {
@@ -172,8 +181,10 @@ export class ValloxAutopilotCard extends LitElement {
     onChange: (route, previous) => {
       if (previous === "curve" && route !== "curve")
         this.curveEditor()?.returnToOverview();
-      if (previous?.startsWith("group:") && route !== previous)
+      if (previous?.startsWith("group:") && route !== previous) {
         this.numberDrafts = {};
+        this.settingError = undefined;
+      }
       if (route !== "details") this.decisionsOpen = false;
     },
   });
@@ -201,6 +212,7 @@ export class ValloxAutopilotCard extends LitElement {
     this.settingsGeneration++;
     this.clearSettingRequest();
     this.numberDrafts = {};
+    this.settingError = undefined;
     this.error = "";
     this.flow.forceClose(false);
     this.config = config;
@@ -295,7 +307,7 @@ export class ValloxAutopilotCard extends LitElement {
   }
   private openGroup(group: SettingGroup) {
     if (this.busy || !this.flow.push(`group:${group}`)) return;
-    this.error = "";
+    this.settingError = undefined;
     this.numberDrafts = {};
     for (const key of settingGroups[group].keys) {
       const meta = this.numberMeta(key);
@@ -315,20 +327,24 @@ export class ValloxAutopilotCard extends LitElement {
       base: meta.state.state,
       value: meta.state.state,
     };
-    this.error = "";
+    this.settingError = undefined;
     this.requestUpdate();
   }
   private async saveNumber(key: string) {
+    const fail = (message: string) => (this.settingError = { key, message });
     const draft = this.numberDrafts[key],
       meta = this.numberMeta(key);
     if (this.busy || !draft || !this.isDirty(draft)) return;
     if (!meta?.available || meta.entity !== draft.entity) {
-      this.error =
-        "This setting is unavailable or its mapping changed. Reload its current value before saving.";
+      fail(
+        "This setting is unavailable or its mapping changed. Reload its current value before saving.",
+      );
       return;
     }
     if (Number(meta.state.state) !== Number(draft.base)) {
-      this.error = `${meta.label} changed elsewhere. Reload its current value before saving.`;
+      fail(
+        `${meta.label} changed elsewhere. Reload its current value before saving.`,
+      );
       return;
     }
     const next = Number(draft.value),
@@ -340,7 +356,9 @@ export class ValloxAutopilotCard extends LitElement {
       next > meta.max ||
       Math.abs(steps - Math.round(steps)) > 1e-6
     ) {
-      this.error = `Enter a value from ${meta.min} to ${meta.max}, in steps of ${meta.step}.`;
+      fail(
+        `Enter a value from ${meta.min} to ${meta.max}, in steps of ${meta.step}.`,
+      );
       return;
     }
     const generation = this.settingsGeneration;
@@ -352,12 +370,13 @@ export class ValloxAutopilotCard extends LitElement {
     };
     this.settingRequest = request;
     this.busy = true;
-    this.error = "";
+    this.settingError = undefined;
     request.timer = setTimeout(() => {
       if (this.settingRequest !== request) return;
       this.clearSettingRequest();
-      this.error =
-        "No confirmation received. Your draft is kept; check the current value before retrying.";
+      fail(
+        "No confirmation received. Your draft is kept; check the current value before retrying.",
+      );
     }, 15000);
     try {
       await this.hass!.callService("number", "set_value", {
@@ -379,7 +398,7 @@ export class ValloxAutopilotCard extends LitElement {
       )
         return;
       this.clearSettingRequest();
-      this.error = error instanceof Error ? error.message : String(error);
+      fail(error instanceof Error ? error.message : String(error));
     }
   }
   private acknowledgeSetting() {
@@ -485,15 +504,6 @@ export class ValloxAutopilotCard extends LitElement {
               ? "Details"
               : "Settings",
       content: html`<div class="modal-content">${content}</div>`,
-      footer: this.error
-        ? notice({ message: this.error, tone: "error" })
-        : this.settingRequest
-          ? notice({
-              message: this.settingRequest.accepted
-                ? "Request sent. Waiting for Home Assistant to confirm the value…"
-                : "Saving setting…",
-            })
-          : undefined,
       wide: route === "history" || route === "curve",
       long: route === "history" || route === "curve",
     });
@@ -501,14 +511,15 @@ export class ValloxAutopilotCard extends LitElement {
   /** One reading: a tile of the grid. Its status tints the disc, and is said in words. */
   private metric(options: {
     label: string;
-    shortLabel?: string;
+    /** What the short label leaves out, for a screen reader: "Home" is "Home humidity". */
+    kind?: string;
     reading: unknown;
     unit: string;
     icon: string;
     rag?: string;
     entity?: string;
   }) {
-    const { label, unit, entity } = options;
+    const { label, kind, unit, entity } = options;
     const known =
       !["unknown", "unavailable"].includes(
         this.state?.state ?? "unavailable",
@@ -517,9 +528,12 @@ export class ValloxAutopilotCard extends LitElement {
       Number.isFinite(options.reading);
     const text = known ? value(this.hass, options.reading) : UNAVAILABLE_TEXT;
     const rated = known ? RAG[options.rag ?? ""] : undefined;
-    return metricTile({
+    // In a third of a phone a unit does not fit beside "1,240": it stands in the label there.
+    const long = known && Math.abs(options.reading as number) >= 1000;
+    const tile = metricTile({
       label,
-      shortLabel: options.shortLabel,
+      shortLabel: long ? `${label} ${unit}` : undefined,
+      className: long ? "long-value" : undefined,
       value: text,
       unit: known ? unit : undefined,
       icon: options.icon,
@@ -527,26 +541,40 @@ export class ValloxAutopilotCard extends LitElement {
       ...rated,
       onClick: entity ? () => this.more(entity) : undefined,
       ariaLabel: entity
-        ? `${label}: ${text}${known ? ` ${unit}` : ""}${rated ? `; ${rated.status}` : ""}. Open details`
+        ? `${kind ? `${label} ${kind}` : label}: ${text}${known ? ` ${unit}` : ""}${rated ? `; ${rated.status}` : ""}. Open details`
+        : undefined,
+    });
+    // A tile that is not a button has no name of its own, so the word is said before it.
+    return kind && !entity
+      ? html`<div class="family-tile-wrap">
+          <span class="family-visually-hidden">${kind}</span>${tile}
+        </div>`
+      : tile;
+  }
+  /** Details are plain facts; one with an entity opens it. */
+  private fact(label: string, n: unknown, unit = "", entity?: string) {
+    const known = typeof n === "number" && Number.isFinite(n);
+    const text = typeof n === "string" ? n : value(this.hass, n);
+    return factRow({
+      label,
+      value: text,
+      unit: known ? unit : undefined,
+      missing: [UNAVAILABLE_TEXT, NOT_CONFIGURED_TEXT].includes(text),
+      onClick: entity ? () => this.more(entity) : undefined,
+      ariaLabel: entity
+        ? `${label}: ${text}${known ? unit : ""}. Open details`
         : undefined,
     });
   }
-  /** Details stay plain text: a label and its value. */
-  private row(label: string, n: unknown, unit = "", entity?: string) {
-    const display = typeof n === "string" ? n : value(this.hass, n, unit);
-    const content = html`<span>${label}</span
-      ><b class=${display === UNAVAILABLE_TEXT ? "family-unavailable" : ""}
-        >${display}</b
-      >`;
-    return entity
-      ? html`<button
-          class="data-row"
-          @click=${() => this.more(entity)}
-          aria-label=${`${label}: ${display}. Open details`}
-        >
-          ${content}
-        </button>`
-      : html`<div class="data-row">${content}</div>`;
+  /** The unit reports the date of the next filter change. */
+  private filterService() {
+    const id = this.attrs.bindings?.filter_entity;
+    if (!id) return NOT_CONFIGURED_TEXT;
+    if (isEntityUnavailable(this.hass, id)) return UNAVAILABLE_TEXT;
+    const state = this.hass!.states[id].state;
+    return /^\d{4}-\d{2}-\d{2}/.test(state)
+      ? formatHassDate(this.hass, Date.parse(state))
+      : humanizeState(state);
   }
   private fanTelemetry(
     supply: number | null,
@@ -577,6 +605,7 @@ export class ValloxAutopilotCard extends LitElement {
         value: heater === null ? UNAVAILABLE_TEXT : heater ? "Active" : "Off",
         icon: "mdi:radiator",
         on: heater === true,
+        activeTone: "heat" as const,
       },
     ].filter((item) => item.entity);
     return items.length
@@ -635,14 +664,14 @@ export class ValloxAutopilotCard extends LitElement {
           disabled: !a.bindings?.fan_entity,
           onClick: () => this.more(a.bindings?.fan_entity),
         })}
-        <p class="hint">
+        <p class="family-hint">
           Shared settings save in Home Assistant. Configure sensor and occupancy
           mappings in the integration’s options.
         </p>
       </div>`;
   }
   private settingsGroup(group: SettingGroup) {
-    return html`<div class="settings-fields">
+    return html`<section class="family-surface family-group settings-fields">
       ${settingGroups[group].keys.map((key) => {
         const draft = this.numberDrafts[key],
           meta = this.numberMeta(key);
@@ -653,17 +682,22 @@ export class ValloxAutopilotCard extends LitElement {
           (meta.entity !== draft.entity ||
             Number(meta.state.state) !== Number(draft.base));
         const dirty = this.isDirty(draft);
-        return html`<section class="setting-field surface family-surface">
-          <div class="family-control-row">
-            <span class="family-row-disc" data-tone="neutral"
-              >${icon(settingIcons[key])}</span
-            ><label class="family-control-copy" for=${`setting-${key}`}
-              ><strong>${label}</strong></label
-            >
-            <div class="family-control-end">
-              <span class="setting-input-unit"
+        const request =
+          this.settingRequest?.key === key ? this.settingRequest : undefined;
+        return html`<div class="setting-field">
+          ${controlRow({
+            label,
+            icon: settingIcons[key],
+            for: `setting-${key}`,
+            secondary: request?.accepted
+              ? html`<span role="status"
+                  >Waiting for Home Assistant to confirm…</span
+                >`
+              : undefined,
+            control: html`<span class="setting-input-unit"
                 ><input
                   id=${`setting-${key}`}
+                  class="family-input"
                   type="number"
                   inputmode="decimal"
                   required
@@ -677,7 +711,7 @@ export class ValloxAutopilotCard extends LitElement {
                   meta.entity !== draft.entity}
                   @input=${(event: Event) => {
                     draft.value = (event.target as HTMLInputElement).value;
-                    this.error = "";
+                    this.settingError = undefined;
                     this.requestUpdate();
                   }}
                   @keydown=${(event: KeyboardEvent) => {
@@ -693,12 +727,11 @@ export class ValloxAutopilotCard extends LitElement {
                 icon: "mdi:content-save-outline",
                 ariaLabel: `Save ${label}`,
                 disabled: this.busy || !dirty || !meta?.available || conflict,
-                pending: this.settingRequest?.key === key,
+                pending: !!request,
                 pendingLabel: "Saving…",
                 onClick: () => this.saveNumber(key),
-              })}
-            </div>
-          </div>
+              })}`,
+          })}
           ${!meta?.available
             ? notice({
                 message: "This setting is unavailable.",
@@ -714,25 +747,28 @@ export class ValloxAutopilotCard extends LitElement {
                   },
                 })
               : nothing}
-        </section>`;
+          ${this.settingError?.key === key
+            ? notice({ message: this.settingError.message, tone: "error" })
+            : nothing}
+        </div>`;
       })}
-    </div>`;
+    </section>`;
   }
   private overview() {
     const a = this.attrs,
       b = a.bindings ?? {};
     return html`<div class="family-tile-grid">
       ${this.metric({
-        label: "Home humidity",
-        shortLabel: "Home",
+        label: "Home",
+        kind: "humidity",
         reading: a.home_humidity,
         unit: "%",
         icon: "mdi:water-percent",
         rag: a.home_rag,
         entity: this.entity("home_humidity", "sensor"),
       })}${this.metric({
-        label: "Shower humidity",
-        shortLabel: "Shower",
+        label: "Shower",
+        kind: "humidity",
         reading: a.shower_humidity,
         unit: "%",
         icon: "mdi:shower-head",
@@ -770,8 +806,7 @@ export class ValloxAutopilotCard extends LitElement {
   private boostTile(boost: boolean) {
     const pending = ["boost", "cancel_boost"].includes(this.pendingAction);
     const key = boost ? "cancel_boost" : "boost";
-    const blocked = this.busy || !this.entity(key, "button");
-    const ending = pending ? this.pendingAction === "cancel_boost" : boost;
+    const ending = this.pendingAction === "cancel_boost";
     const length = `${this.attrs.settings?.boost_minutes ?? 15} min`;
     const left = boost ? timeLeft(this.attrs.boost_until) : "";
     const label = pending
@@ -781,89 +816,83 @@ export class ValloxAutopilotCard extends LitElement {
       : boost
         ? `End boost · ${left}, until ${when(this.hass, this.attrs.boost_until)}`
         : `Boost · ${length}`;
-    return html`<div class="family-tile-wrap">
-      ${tileGlow(buildGlow(GLOW_COLORS.active, "static", boost))}
-      <button
-        type="button"
-        class=${`family-device-face boost ${boost ? "on" : ""}`}
-        title=${label}
-        aria-label=${label}
-        aria-busy=${String(pending)}
-        aria-disabled=${String(blocked)}
-        ?disabled=${blocked && !pending}
-        @click=${() => this.act(key, "button", "press")}
-      >
-        ${deviceTile({
-          name: "Boost",
-          icon: "mdi:fan-plus",
-          on: boost,
-          tone: "active",
-          state: pending ? (ending ? "Ending…" : "Starting…") : left || length,
-          pending,
-        })}
-      </button>
-    </div>`;
+    return actionTile({
+      id: "boost",
+      label: "Boost",
+      icon: "mdi:fan-plus",
+      tone: "active",
+      on: boost,
+      state: left || length,
+      pending,
+      pendingLabel: ending ? "Ending…" : "Starting…",
+      disabled: this.busy || !this.entity(key, "button"),
+      ariaLabel: label,
+      title: label,
+      onClick: () => this.act(key, "button", "press"),
+    });
   }
   private details(setting: number | null, speed: number | null) {
     const a = this.attrs;
-    return html`<section class="surface family-surface group">
-        ${this.row("Native profile", a.profile)}${this.row(
-          "Heat recovery",
-          a.cell_state,
-        )}${this.row(
-          "Sauna",
-          a.sauna_active === true
-            ? "Active"
-            : a.sauna_active === false
-              ? "Inactive"
-              : UNAVAILABLE_TEXT,
-          "",
-          a.entities?.sauna_active,
-        )}${this.row(
-          "Fan speed setting",
-          setting,
-          "%",
-          a.bindings?.fan_entity,
-        )}${this.row(
-          "Unit-reported speed",
-          speed,
-          "%",
-          a.bindings?.actual_speed_entity,
-        )}${a.boost_until
-          ? this.row("Boost ends", when(this.hass, a.boost_until))
-          : nothing}${this.row(
-          "Filter service",
-          a.bindings?.filter_entity
-            ? (this.hass?.states[a.bindings.filter_entity]?.state ??
-                UNAVAILABLE_TEXT)
-            : NOT_CONFIGURED_TEXT,
-          "",
-          a.bindings?.filter_entity,
-        )}
+    const words = (state: unknown) =>
+      typeof state === "string" ? humanizeState(state) : state;
+    return html`<section class="family-surface family-group">
+        <div class="family-facts">
+          ${this.fact("Native profile", words(a.profile))}
+          ${this.fact("Heat recovery", words(a.cell_state))}
+          ${this.fact(
+            "Sauna",
+            a.sauna_active === true
+              ? "Active"
+              : a.sauna_active === false
+                ? "Inactive"
+                : UNAVAILABLE_TEXT,
+            "",
+            a.entities?.sauna_active,
+          )}
+          ${this.fact(
+            "Fan speed setting",
+            setting,
+            "%",
+            a.bindings?.fan_entity,
+          )}
+          ${this.fact(
+            "Unit-reported speed",
+            speed,
+            "%",
+            a.bindings?.actual_speed_entity,
+          )}
+          ${a.boost_until
+            ? this.fact("Boost ends", when(this.hass, a.boost_until))
+            : nothing}
+          ${this.fact(
+            "Filter service",
+            this.filterService(),
+            "",
+            a.bindings?.filter_entity,
+          )}
+        </div>
       </section>
-      <section class="surface family-surface group">
-        ${disclosure({
-          label: "Recent decisions",
-          icon: UI_ICONS.history,
-          expanded: this.decisionsOpen,
-          onToggle: () => (this.decisionsOpen = !this.decisionsOpen),
-          content: a.events?.length
-            ? [...a.events]
-                .reverse()
-                .map(
-                  (e: any) =>
-                    html`<div class="event">
-                      <time>${when(this.hass, e.time)}</time
-                      ><span>${e.message}</span>
-                    </div>`,
-                )
-            : asyncState({ state: "empty", message: "No decisions yet" }),
-        })}
-      </section>
-      <p class="hint">
+      <p class="family-hint">
         Vallox may increase actual speed using its own sensors. Defrost, fan
         balance and heater protections remain under native control.
-      </p>`;
+      </p>
+      ${disclosure({
+        label: "Recent decisions",
+        icon: UI_ICONS.history,
+        expanded: this.decisionsOpen,
+        onToggle: () => (this.decisionsOpen = !this.decisionsOpen),
+        content: a.events?.length
+          ? [...a.events]
+              .reverse()
+              .map(
+                (e: any) =>
+                  html`<div class="event">
+                    <time>${when(this.hass, e.time)}</time
+                    ><span>${e.message}</span>
+                  </div>`,
+              )
+          : asyncState({ state: "empty", message: "No decisions yet" }),
+      })}`;
   }
   protected render() {
     const s = this.state,
@@ -925,8 +954,9 @@ export class ValloxAutopilotCard extends LitElement {
     const airflowDuration = airflow
       ? 120 / Math.max(1, Math.min(100, speed!))
       : 12;
+    // Without the fan's setting nothing is known to be at work, whatever automation or a boost asks for.
     const boost = !!a.boost_until,
-      lit = !!enabled || boost;
+      lit = available && setting !== null && (!!enabled || boost);
     return html`<ha-card
         ><div class="root">
           <header class="family-header">
@@ -966,17 +996,17 @@ export class ValloxAutopilotCard extends LitElement {
           </header>
           <div class="family-tile-wrap">
             ${tileGlow(buildGlow(GLOW_COLORS.active, "static", lit))}
-            <section
-              class=${`surface family-surface family-tile-face hero ${lit ? "on" : ""}`}
-            >
+            <section class=${`family-surface hero ${lit ? "on" : ""}`}>
               <div class="hero-reading">
-                <div
-                  class=${`airflow ${airflow ? "flowing" : ""}`}
+                <span
+                  class=${`airflow family-device-disc large ${setting === null ? "unavailable" : airflow ? "on flowing" : ""}`}
+                  data-device-tone="active"
                   style=${`--airflow-duration:${airflowDuration.toFixed(1)}s`}
                   aria-hidden="true"
+                  >${icon(
+                    setting === null ? "mdi:alert-circle-outline" : "mdi:fan",
+                  )}</span
                 >
-                  ${icon("mdi:fan")}
-                </div>
                 <div class="speed-values">
                   <span class="speed-caption" aria-live="polite"
                     >Fan setting</span
@@ -1065,29 +1095,26 @@ export class ValloxAutopilotCard extends LitElement {
             ? notice({ message: this.error || a.error, tone: "error" })
             : nothing}
           ${this.overview()}
-          <nav
-            class="family-navigation family-tile-grid"
-            aria-label="Ventilation information"
+          <div
+            class="family-tile-grid"
+            role="group"
+            aria-label="Boost, history and details"
           >
             ${this.boostTile(boost)}${(
               [
                 ["history", UI_ICONS.history, "History"],
                 ["details", UI_ICONS.details, "Details"],
               ] as const
-            ).map(
-              ([key, mdi, label]) =>
-                html`<button
-                  type="button"
-                  class="family-device-face"
-                  data-nav=${key}
-                  aria-haspopup="dialog"
-                  @click=${(event: MouseEvent) =>
-                    this.show(key, event.currentTarget as HTMLElement)}
-                >
-                  ${deviceTile({ name: label, icon: mdi })}
-                </button>`,
+            ).map(([id, icon, label]) =>
+              navigationTile({
+                id,
+                icon,
+                label,
+                onClick: (event) =>
+                  this.show(id, event.currentTarget as HTMLElement),
+              }),
             )}
-          </nav>
+          </div>
         </div></ha-card
       >${this.dialog(setting, speed)}`;
   }
