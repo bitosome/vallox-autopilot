@@ -18,6 +18,7 @@ test('card CSS uses the shared semantic aliases instead of private status colour
     assert.doesNotMatch(source, /class="notice|\.notice\b|\.pill\.active/);
   }
   const styles = readFileSync(new URL('../src/styles.ts', import.meta.url), 'utf8');
-  assert.match(styles, /familyStyles,/);
-  assert.match(styles, /var\(--family-(success|warning|error)\)/);
+  for (const sheet of ['familyStyles', 'controlStyles', 'tileStyles']) assert.match(styles, new RegExp(`${sheet},`));
+  // Tiles, discs and their tints come from the library.
+  assert.doesNotMatch(styles, /\.dot\b|\.metric\b|\.family-metric|\.family-tile-grid|grid-template-columns/);
 });

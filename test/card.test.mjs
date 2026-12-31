@@ -6,7 +6,7 @@ function fixture(){const calls=[];const card=document.createElement('vallox-auto
 function button(card,label){return [...card.shadowRoot.querySelectorAll('button')].find(b=>b.textContent.replace(/\s+/g,' ').includes(label)||(b.getAttribute('aria-label')??'').includes(label))}
 test('renamed entity actions use server mappings, no guessed IDs',async()=>{const{card,calls}=fixture();await card.updateComplete;button(card,'Boost').click();await card.updateComplete;assert.deepEqual(calls[0],['button','press',{entity_id:'button.renamed_boost'}]);card.remove()});
 test('hero has no automation switch or demand reason',async()=>{const{card}=fixture();await card.updateComplete;const hero=card.shadowRoot.querySelector('.hero');assert.equal(hero.querySelector('[role=switch]'),null);assert.equal(hero.querySelector('.hero-top'),null);assert.doesNotMatch(hero.textContent,/Shower humidity/);card.remove()});
-test('main speed shows the acknowledged native fan setting, not target or unit telemetry',async()=>{const{card}=fixture();await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.speed-reading strong').textContent,'36');assert.equal(card.shadowRoot.querySelector('.family-level-meter.speed-meter>.family-level-fill').style.width,'36%');assert.match(card.shadowRoot.querySelector('.speed-caption').textContent,/Fan setting/);assert.equal(card.shadowRoot.querySelector('.speed-meter').getAttribute('role'),'meter');assert.equal(card.shadowRoot.querySelector('.speed-meter').getAttribute('aria-valuenow'),'36');assert.doesNotMatch(card.shadowRoot.querySelector('.hero').textContent,/Reported speed|35|40|30/);assert.equal(card.shadowRoot.querySelectorAll('.metric .dot').length,3);button(card,'Details').click();await card.updateComplete;assert.match(card.shadowRoot.textContent,/Unit-reported speed35%/);card.remove()});
+test('main speed shows the acknowledged native fan setting, not target or unit telemetry',async()=>{const{card}=fixture();await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.speed-reading strong').textContent,'36');assert.equal(card.shadowRoot.querySelector('.family-level-meter.speed-meter>.family-level-fill').style.width,'36%');assert.match(card.shadowRoot.querySelector('.speed-caption').textContent,/Fan setting/);assert.equal(card.shadowRoot.querySelector('.speed-meter').getAttribute('role'),'meter');assert.equal(card.shadowRoot.querySelector('.speed-meter').getAttribute('aria-valuenow'),'36');assert.doesNotMatch(card.shadowRoot.querySelector('.hero').textContent,/Reported speed|35|40|30/);assert.equal(card.shadowRoot.querySelectorAll('.family-device-disc[data-tone]').length,3);button(card,'Details').click();await card.updateComplete;assert.match(card.shadowRoot.textContent,/Unit-reported speed35%/);card.remove()});
 test('unavailable unit report does not hide a valid native setting or animate',async()=>{const{card}=fixture();card.hass.states['sensor.test'].attributes.actual_speed=null;await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.speed-reading strong').textContent,'36');assert.equal(card.shadowRoot.querySelector('.family-level-meter.speed-meter>.family-level-fill').style.width,'36%');assert.equal(card.shadowRoot.querySelector('.flowing'),null);card.remove()});
 test('off fan reports zero despite a remembered nonzero percentage',async()=>{const{card}=fixture();card.hass.states['fan.native'].state='off';await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.speed-reading strong').textContent,'0');assert.equal(card.shadowRoot.querySelector('.family-level-meter.speed-meter>.family-level-fill').style.width,'0%');assert.equal(card.shadowRoot.querySelector('.flowing'),null);card.remove()});
 test('invalid or unavailable fan setting never falls back to target or unit telemetry',async()=>{const{card}=fixture();for(const percentage of [null,undefined,NaN,Infinity,-1,101,'50',true]){card.hass.states['fan.native']={state:'on',attributes:{percentage}};card.hass={...card.hass};await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.speed-reading strong').textContent,'Unavailable');assert.equal(card.shadowRoot.querySelector('.family-level-meter.speed-meter>.family-level-fill').style.width,'0%')}for(const state of ['unavailable','unknown']){card.hass.states['fan.native']={state,attributes:{percentage:80}};card.hass={...card.hass};await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.speed-reading strong').textContent,'Unavailable')}card.remove()});
@@ -52,8 +52,8 @@ test('obsolete history requests cannot replace the current selection',async()=>{
 test('pending target does not masquerade as acknowledged native setting',async()=>{const{card}=fixture();const a=card.hass.states['sensor.test'].attributes;Object.assign(a,{speed_refresh_pending:true,desired_speed:80,requested_speed:80});await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.speed-reading strong').textContent,'36');card.hass.states['fan.native'].attributes.percentage=80;card.hass={...card.hass};await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.speed-reading strong').textContent,'80');card.remove()});
 test('stale native unit telemetry stops motion but does not hide fan setting',async()=>{const{card}=fixture();const a=card.hass.states['sensor.test'].attributes;a.actual_speed_stale=true;a.bindings.actual_speed_entity='sensor.actual';card.hass.states['sensor.actual']={state:'33',attributes:{}};await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.speed-reading strong').textContent,'36');assert.equal(card.shadowRoot.querySelector('.flowing'),null);button(card,'Details').click();await card.updateComplete;assert.match(card.shadowRoot.textContent,/Unit-reported speedUnavailable/);card.remove()});
 function telemetry(card,readings={}){const a=card.hass.states['sensor.test'].attributes;Object.assign(a.bindings,{supply_fan_speed_entity:'sensor.supply_rpm',extract_fan_speed_entity:'sensor.extract_rpm',post_heater_entity:'binary_sensor.post_heater'});Object.assign(a,{supply_fan_rpm:906,extract_fan_rpm:1042,post_heater_active:false},readings);card.hass={...card.hass}}
-test('measured RPM and post-heater status are compact, binding-aware and open native entities',async()=>{const{card}=fixture();await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.fan-telemetry'),null);telemetry(card);await card.updateComplete;const items=[...card.shadowRoot.querySelectorAll('.telemetry')];assert.equal(items.length,3);assert.match(items[0].textContent,/Supply fan906 rpm/);assert.match(items[1].textContent,/Extract fan1,042 rpm/);assert.match(items[2].textContent,/Post-heaterOff/);assert.equal(items[2].classList.contains('active'),false);let id;card.addEventListener('hass-more-info',e=>id=e.detail.entityId);items[1].click();assert.equal(id,'sensor.extract_rpm');telemetry(card,{post_heater_active:true});await card.updateComplete;assert.match(card.shadowRoot.querySelector('.telemetry.active').textContent,/Post-heaterActive/);card.remove()});
-test('configured missing telemetry stays unknown and never animates as measured movement',async()=>{const{card}=fixture();telemetry(card,{supply_fan_rpm:null,extract_fan_rpm:null,post_heater_active:null});await card.updateComplete;assert.equal([...card.shadowRoot.querySelectorAll('.telemetry strong')].every(el=>el.textContent==='Unavailable'),true);assert.equal(card.shadowRoot.querySelector('.flowing'),null);telemetry(card,{supply_fan_rpm:0,extract_fan_rpm:0,post_heater_active:false});await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.flowing'),null);telemetry(card,{supply_fan_rpm:0,extract_fan_rpm:1042});await card.updateComplete;assert.ok(card.shadowRoot.querySelector('.flowing'));card.hass.states['sensor.test'].state='unavailable';card.hass={...card.hass};await card.updateComplete;assert.equal([...card.shadowRoot.querySelectorAll('.telemetry strong')].every(el=>el.textContent==='Unavailable'),true);assert.equal(card.shadowRoot.querySelector('.flowing'),null);card.remove()});
+test('measured RPM and post-heater status are compact, binding-aware and open native entities',async()=>{const{card}=fixture();await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.family-telemetry'),null);telemetry(card);await card.updateComplete;const items=[...card.shadowRoot.querySelectorAll('.hero .family-telemetry-cell')];assert.equal(items.length,3);assert.match(items[0].textContent,/Supply fan906 rpm/);assert.match(items[1].textContent,/Extract fan1,042 rpm/);assert.match(items[2].textContent,/Post-heaterOff/);assert.equal(items[2].classList.contains('on'),false);assert.ok(items.every(item=>item.firstElementChild.localName==='ha-icon'));let id;card.addEventListener('hass-more-info',e=>id=e.detail.entityId);items[1].click();assert.equal(id,'sensor.extract_rpm');telemetry(card,{post_heater_active:true});await card.updateComplete;assert.match(card.shadowRoot.querySelector('.family-telemetry-cell.on').textContent,/Post-heaterActive/);card.remove()});
+test('configured missing telemetry stays unknown and never animates as measured movement',async()=>{const{card}=fixture();telemetry(card,{supply_fan_rpm:null,extract_fan_rpm:null,post_heater_active:null});await card.updateComplete;assert.equal([...card.shadowRoot.querySelectorAll('.family-telemetry-value')].every(el=>el.textContent==='Unavailable'),true);assert.equal(card.shadowRoot.querySelector('.flowing'),null);telemetry(card,{supply_fan_rpm:0,extract_fan_rpm:0,post_heater_active:false});await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.flowing'),null);telemetry(card,{supply_fan_rpm:0,extract_fan_rpm:1042});await card.updateComplete;assert.ok(card.shadowRoot.querySelector('.flowing'));card.hass.states['sensor.test'].state='unavailable';card.hass={...card.hass};await card.updateComplete;assert.equal([...card.shadowRoot.querySelectorAll('.family-telemetry-value')].every(el=>el.textContent==='Unavailable'),true);assert.equal(card.shadowRoot.querySelector('.flowing'),null);card.remove()});
 test('RPM history uses native measured sensors separately from percentage series',async()=>{const configs=[];window.loadCardHelpers=async()=>({createCardElement(config){configs.push(config);return document.createElement('div')}});const{card}=fixture();telemetry(card);const a=card.hass.states['sensor.test'].attributes;Object.assign(a.entities,{fan_setting:'sensor.setting',desired_speed:'sensor.target'});a.bindings.actual_speed_entity='sensor.operating';Object.assign(card.hass.states,{'sensor.operating':{state:'35',attributes:{}},'sensor.setting':{state:'36',attributes:{}},'sensor.target':{state:'40',attributes:{}},'sensor.supply_rpm':{state:'906',attributes:{}},'sensor.extract_rpm':{state:'1042',attributes:{}}});await card.updateComplete;button(card,'History').click();await card.updateComplete;const h=card.shadowRoot.querySelector('vallox-ventilation-history');await settled(card,h);assert.deepEqual(configs.at(-1).entities,[{entity:'sensor.setting',name:'Fan setting'},{entity:'sensor.target',name:'Controller target'},{entity:'sensor.operating',name:'Unit operating level'}]);button(h,'Fan RPM').click();await settled(card,h);assert.deepEqual(configs.at(-1).entities,[{entity:'sensor.supply_rpm',name:'Supply fan'},{entity:'sensor.extract_rpm',name:'Extract fan'}]);card.remove();delete window.loadCardHelpers});
 test('confirmed fan movement remains distinct from the zero requested setting',async()=>{const{card}=fixture();telemetry(card);card.hass.states['fan.native'].state='off';await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.speed-reading strong').textContent,'0');assert.ok(card.shadowRoot.querySelector('.flowing'));telemetry(card,{supply_fan_rpm:0,extract_fan_rpm:0});await card.updateComplete;assert.equal(card.shadowRoot.querySelector('.flowing'),null);card.remove()});
 
@@ -62,12 +62,14 @@ test('unavailable metrics have a neutral accessible state and no fabricated unit
   const {card,calls}=fixture();
   Object.assign(card.hass.states['sensor.test'].attributes,{home_humidity:null,home_rag:'green'});
   await card.updateComplete;
-  const metric=card.shadowRoot.querySelector('.metric');
+  const metric=card.shadowRoot.querySelector('.family-tile-grid .family-device-face');
   assert.equal(metric.tagName,'DIV');
-  assert.match(metric.getAttribute('aria-label'), /Home humidity: Unavailable$/);
-  assert.equal(metric.querySelector('.dot.green'),null);
+  assert.equal(metric.querySelector('.family-device-name.full').textContent,'Home humidity');
+  assert.equal(metric.querySelector('[data-tone]'),null);
   assert.equal(metric.querySelector('small'),null);
-  assert.equal(metric.querySelector('strong').textContent,'Unavailable');
+  assert.equal(metric.querySelector('.family-device-value'),null);
+  assert.equal(metric.querySelector('.family-device-state').textContent.trim(),'Unavailable');
+  assert.doesNotMatch(metric.textContent,/In range/);
   assert.equal(calls.length,0);
   card.remove();
 });
@@ -75,7 +77,8 @@ test('mapped metrics keep native more-info and passive details are not buttons',
   const {card,calls}=fixture();
   Object.assign(card.hass.states['sensor.test'].attributes.bindings,{co2_entity:'sensor.co2'});
   await card.updateComplete;
-  const metric=card.shadowRoot.querySelectorAll('.metric')[2];
+  const metric=card.shadowRoot.querySelectorAll('.family-tile-grid .family-device-face')[2];
+  assert.equal(metric.getAttribute('aria-label'),'CO₂: 1,200 ppm; Watch. Open details');
   let entity;card.addEventListener('hass-more-info',e=>entity=e.detail.entityId);
   metric.click();assert.equal(entity,'sensor.co2');
   button(card,'Details').click();await card.updateComplete;
@@ -260,8 +263,10 @@ test('boost and resume presses show shared pending feedback until the request se
   a.hold_until=1;a.entities.resume='button.resume';card.hass.states['button.resume']={state:'unknown',attributes:{}};
   let finish;card.hass.callService=(...args)=>{calls.push(args);return new Promise(r=>finish=r)};
   await card.updateComplete;button(card,'Boost').click();await card.updateComplete;
-  const boost=card.shadowRoot.querySelector('.actions .family-action[aria-busy="true"]');
-  assert.match(boost.textContent,/Starting boost…/);assert.ok(boost.disabled);assert.ok(boost.querySelector('.family-pending-indicator'));
+  const boost=card.shadowRoot.querySelector('.family-device-face[aria-busy="true"]');
+  assert.equal(boost.getAttribute('aria-label'),'Starting boost…');assert.match(boost.textContent,/Starting…/);assert.ok(boost.querySelector('.family-pending-indicator'));
+  // It keeps the focus, and a second press sends nothing.
+  assert.equal(boost.getAttribute('aria-disabled'),'true');assert.equal(boost.disabled,false);boost.click();assert.equal(calls.length,1);
   assert.ok(button(card,'Resume auto').disabled);assert.equal(button(card,'Resume auto').getAttribute('aria-busy'),'false');
   finish();await new Promise(r=>setTimeout(r,0));await card.updateComplete;
   assert.equal(card.shadowRoot.querySelector('[aria-busy="true"]'),null);assert.equal(button(card,'Boost').disabled,false);
@@ -284,7 +289,7 @@ test('card notices use shared severity notices with the fallback inputs visible 
   assert.deepEqual(notices.map(n=>n.dataset.tone),['accent','warning']);
   assert.ok(notices.every(n=>n.querySelector('.family-notice-icon')));
   assert.match(notices[1].querySelector('.family-notice-title').textContent,/Sensor fallback · minimum 30%/);
-  let id;card.addEventListener('hass-more-info',e=>id=e.detail.entityId);assert.equal(notices[1].querySelector('.data-row'),null);const issues=notices[1].nextElementSibling;assert.ok(issues.classList.contains('input-issues'));assert.equal(issues.closest('[role]')?.getAttribute('role'),'group');issues.querySelector('.data-row').click();assert.equal(id,'sensor.current');
+  let id;card.addEventListener('hass-more-info',e=>id=e.detail.entityId);assert.equal(notices[1].querySelector('.family-row'),null);const issues=notices[1].nextElementSibling;assert.ok(issues.classList.contains('input-issues'));assert.equal(issues.closest('[role]')?.getAttribute('role'),'group');assert.match(issues.textContent,/Sauna phase 1\s*Unavailable/);issues.querySelector('.family-row').click();assert.equal(id,'sensor.current');
   card.hass.states['sensor.test'].attributes.sauna_active=null;card.hass={...card.hass};await card.updateComplete;
   assert.equal(card.shadowRoot.querySelector('.family-notice').dataset.tone,'warning');
   card.hass.callService=async()=>{throw Error('Permission denied')};button(card,'Boost').click();await new Promise(r=>setTimeout(r,0));await card.updateComplete;
@@ -295,11 +300,13 @@ test('times and readings follow the Home Assistant profile; older decisions name
   a.events=[{time:now-3*86400,message:'Older'},{time:now,message:'Latest'}];
   card.hass.locale={language:'en',number_format:'decimal_comma',time_format:'24',time_zone:'server'};card.hass.config={time_zone:'UTC'};
   telemetry(card,{supply_fan_rpm:1042.4});await card.updateComplete;
-  assert.match(card.shadowRoot.querySelector('.telemetry strong').textContent,/^1\.042 rpm$/);
+  assert.match(card.shadowRoot.querySelector('.family-telemetry-value').textContent,/^1\.042 rpm$/);
   button(card,'Details').click();await card.updateComplete;
+  const decisions=card.shadowRoot.querySelector('.family-disclosure-toggle');
+  assert.equal(decisions.getAttribute('aria-expanded'),'false');assert.equal(card.shadowRoot.querySelector('.event'),null);
+  decisions.click();await card.updateComplete;assert.equal(decisions.getAttribute('aria-expanded'),'true');
   const times=[...card.shadowRoot.querySelectorAll('.event time')].map(t=>t.textContent);
   assert.match(times[0],/^\d{2}:\d{2}$/);assert.match(times[1],/[A-Z][a-z]{2}/);assert.match(times[1],/\d{2}:\d{2}/);
-  assert.equal(card.shadowRoot.querySelector('details summary ha-icon').getAttribute('icon'),'mdi:chevron-down');
   card.hass={...card.hass,locale:{language:'en',time_format:'12',time_zone:'server'}};await card.updateComplete;
   assert.match(card.shadowRoot.querySelector('.event time').textContent,/AM|PM/);card.remove();
 });
@@ -312,7 +319,8 @@ test('sauna notice states the speed limit or why it is lifted',async()=>{
 });
 test('empty decisions and unbound or missing details use the shared wording',async()=>{
   const{card}=fixture();await card.updateComplete;button(card,'Details').click();await card.updateComplete;
-  assert.match(card.shadowRoot.querySelector('details .family-async-state').textContent,/No decisions yet/);
+  card.shadowRoot.querySelector('.family-disclosure-toggle').click();await card.updateComplete;
+  assert.match(card.shadowRoot.querySelector('.family-disclosure .family-async-state').textContent,/No decisions yet/);
   const rows=[...card.shadowRoot.querySelectorAll('.data-row')];
   assert.match(rows.find(r=>r.textContent.includes('Filter service')).textContent,/Not configured/);
   const sauna=rows.find(r=>r.textContent.includes('Sauna'));assert.ok(sauna.querySelector('b.family-unavailable'));card.remove();
@@ -339,4 +347,52 @@ test('curve errors use the shared notice and profiles are toggle pills',async()=
   assert.deepEqual([...error.querySelectorAll('button')].map(b=>b.textContent.trim()),['Try again','Reload shared curve']);
   card.hass.callService=save;button(c,'Try again').click();await settled(card,c);
   assert.equal(calls.at(-1)[1],'set_response_curve');assert.equal(c.shadowRoot.querySelector('.family-notice'),null);card.remove();
+});
+const discFirst=tile=>tile.querySelector('.family-device-layout').firstElementChild.classList.contains('family-device-disc');
+test('one tile shape in one grid: six readings, then boost and the two pages',async()=>{
+  const{card}=fixture();telemetry(card);const a=card.hass.states['sensor.test'].attributes;
+  Object.assign(a,{outdoor_temperature:8,supply_temperature:18.4,extract_temperature:21});await card.updateComplete;
+  const grids=[...card.shadowRoot.querySelectorAll('.family-tile-grid')];
+  assert.deepEqual(grids.map(g=>[...g.querySelectorAll('.family-device-face')].map(t=>(t.querySelector('.family-device-name.short')??t.querySelector('.family-device-name')).textContent)),
+    [['Home','Shower','CO₂','Outside','Supply air','Extract air'],['Boost','History','Details']]);
+  const tiles=grids.flatMap(g=>[...g.querySelectorAll('.family-device-face')]);
+  assert.ok(tiles.every(discFirst));
+  // The rating that was a dot tints the disc, and is said in words.
+  assert.deepEqual(tiles.slice(0,4).map(t=>t.querySelector('.family-device-disc').dataset.tone),['success','warning','warning',undefined]);
+  assert.match(tiles[1].querySelector('.family-visually-hidden').textContent,/Watch/);
+  const hero=card.shadowRoot.querySelector('.hero');
+  assert.ok(hero.querySelector('.hero-reading').firstElementChild.classList.contains('airflow'));
+  assert.equal(hero.querySelector('.family-action'),null);
+  // The header stands on the shell; its disc is lit while the fan runs.
+  const header=card.shadowRoot.querySelector('.root > .family-header');
+  assert.ok(header.querySelector('.family-brand').classList.contains('on'));
+  telemetry(card,{supply_fan_rpm:0,extract_fan_rpm:0});await card.updateComplete;
+  assert.equal(header.querySelector('.family-brand').classList.contains('on'),false);card.remove();
+});
+test('a running boost lights its tile, counts down without new readings and ends on a press',async(t)=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:Date.UTC(2026,0,5,12)});
+  const{card,calls}=fixture();const a=card.hass.states['sensor.test'].attributes;a.boost_until=Date.now()/1000+12.5*60;
+  await card.updateComplete;const tile=()=>card.shadowRoot.querySelector('nav .family-tile-wrap .family-device-face');
+  assert.ok(tile().classList.contains('on'));assert.ok(tile().querySelector('.family-device-disc.on'));
+  assert.ok(card.shadowRoot.querySelector('nav .glow-under .glow-overlay'));
+  assert.equal(tile().querySelector('.family-device-state').textContent.trim(),'13 min left');
+  assert.match(tile().getAttribute('aria-label'),/^End boost · 13 min left, until \d/);
+  t.mock.timers.tick(31000);await card.updateComplete;
+  assert.equal(tile().querySelector('.family-device-state').textContent.trim(),'12 min left');
+  tile().click();await card.updateComplete;assert.deepEqual(calls,[['button','press',{entity_id:'button.cancel'}]]);
+  t.mock.timers.tick(12*60000);await card.updateComplete;
+  assert.equal(tile().querySelector('.family-device-state').textContent.trim(),'Ending…');
+  a.boost_until=null;card.hass={...card.hass};await card.updateComplete;
+  assert.equal(tile().classList.contains('on'),false);assert.equal(tile().getAttribute('aria-label'),'Boost · 15 min');card.remove();
+});
+test('every row of a settings page has its disc on the left, and a label still focuses its field',async()=>{
+  const{card}=curveFixture();await card.updateComplete;button(card,'Settings').click();await card.updateComplete;
+  const curves=card.shadowRoot.querySelector('vallox-response-curves');await curves.updateComplete;
+  const rows=[...curves.shadowRoot.querySelectorAll('.family-row'),...card.shadowRoot.querySelectorAll('.settings-overview .family-row')];
+  assert.deepEqual(rows.map(r=>r.querySelector('strong').textContent),['Home humidity','Shower humidity','Shower rise','CO₂','Airflow','Native controls']);
+  assert.ok(rows.every(r=>r.firstElementChild.classList.contains('family-row-disc')));
+  button(card,'Airflow').click();await card.updateComplete;
+  const field=card.shadowRoot.querySelector('.setting-field .family-control-row');
+  assert.ok(field.firstElementChild.classList.contains('family-row-disc'));
+  assert.equal(field.querySelector('label').getAttribute('for'),field.querySelector('input').id);card.remove();
 });
